@@ -546,15 +546,15 @@ export const config = {
     },
     lyrics: {
         fallbackSource: 'lrclib',
-        preferredSources: [],
-        youtube: {
-            enabled: true
+        preferredSources: ['lrcRed', 'lrclib', 'youtube'],
+        lrcRed: {
+            enabled: false
         },
         lrclib: {
             enabled: true
         },
-        lrcRed: {
-            enabled: false
+        youtube: {
+            enabled: true
         }
     },
     meanings: {
