@@ -5,7 +5,7 @@ import LyricsManager from './lyricsManager.js';
 const createMockContext = (trackSource = 'spotify') => ({
     options: {
         lyrics: {
-            preferredSources: ['lrclib', 'genius']
+            preferredSources: ['lrclib', 'youtube']
         }
     },
     sources: {

@@ -1,5 +1,5 @@
 import type { TrackInfo } from '../sources/source.types.ts'
-import type { LyricsLine } from './musixmatch.types.ts'
+import type { LyricsLine } from './lyrics.types.ts'
 
 /**
  * Caption track metadata extracted from YouTube pluginInfo.

@@ -11,7 +11,7 @@ import type {
 const createMockContext = (trackSource = 'spotify'): LyricsManagerContext => ({
   options: {
     lyrics: {
-      preferredSources: ['lrclib', 'genius']
+      preferredSources: ['lrclib', 'youtube']
     }
   } as unknown as LyricsManagerContext['options'],
   sources: {

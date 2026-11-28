@@ -114,4 +114,4 @@ export interface PendingDeviation {
   index: number
 }
 
-import type { LyricsLine } from '../lyrics/musixmatch.types.ts'
+import type { LyricsLine } from '../../managers/lyricsManager.ts'

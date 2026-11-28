@@ -3,7 +3,6 @@ import type { AdmissionConfig } from '../admission/admission.types.ts'
 import type { DosProtectionConfig } from '../api/dosProtection.types.ts'
 import type { RateLimitConfig } from '../api/rateLimit.types.ts'
 import type { RoutePlannerIpBlockEntry } from '../api/routeplanner.types.ts'
-import type { MusixmatchConfig } from '../lyrics/musixmatch.types.ts'
 import type { SourceHealthConfig } from '../sources/sourceHealth.types.ts'
 
 /**
@@ -832,15 +831,7 @@ export interface NodelinkConfig {
     fallbackSource: string
     /** Ordered lyrics providers tried after the track's native provider. */
     preferredSources?: string[]
-    /** Musixmatch lyrics provider configuration. */
-    musixmatch?: MusixmatchConfig
-    /** Provider-specific proxy settings and identifiers are supported. */
-    unison?: FeatureToggle & {
-      proxy?:
-        | import('../utils.types.ts').HttpProxyConfig
-        | string
-        | Array<import('../utils.types.ts').HttpProxyConfig | string>
-    }
+    youtube?: FeatureToggle
     lrcRed?: FeatureToggle & {
       proxy?:
         | import('../utils.types.ts').HttpProxyConfig

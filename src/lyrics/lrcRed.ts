@@ -2,7 +2,7 @@ import type {
   LyricsLine,
   LyricsResult,
   TrackInfo
-} from '../typings/lyrics/musixmatch.types.ts'
+} from '../typings/lyrics/lyrics.types.ts'
 import type { HttpProxyConfig } from '../typings/utils.types.ts'
 import { logger, makeRequest } from '../utils.ts'
 

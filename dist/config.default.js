@@ -545,40 +545,16 @@ export const config = {
         }
     },
     lyrics: {
-        fallbackSource: 'genius',
+        fallbackSource: 'lrclib',
         preferredSources: [],
         youtube: {
-            enabled: true
-        },
-        genius: {
-            enabled: true
-        },
-        musixmatch: {
-            enabled: true
-        },
-        deezer: {
             enabled: true
         },
         lrclib: {
             enabled: true
         },
-        unison: {
-            enabled: true
-        },
         lrcRed: {
             enabled: false
-        },
-        letrasmus: {
-            enabled: true
-        },
-        bilibili: {
-            enabled: true
-        },
-        yandexmusic: {
-            enabled: true
-        },
-        monochrome: {
-            enabled: true
         }
     },
     meanings: {
