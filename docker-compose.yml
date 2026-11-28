@@ -94,54 +94,6 @@ services:
       # NODELINK_UNIFIEDSEARCHSOURCES: '["youtube", "soundcloud"]'
 
       # --- Sources Configuration ---
-      # VK Music
-      # NODELINK_SOURCES_VKMUSIC_ENABLED: "true"
-      # NODELINK_SOURCES_VKMUSIC_USERTOKEN: ""
-      # NODELINK_SOURCES_VKMUSIC_USERCOOKIE: ""
-
-      # Amazon Music
-      # NODELINK_SOURCES_AMAZONMUSIC_ENABLED: "true"
-
-      # Mixcloud
-      # NODELINK_SOURCES_MIXCLOUD_ENABLED: "true"
-
-      # Deezer
-      # NODELINK_SOURCES_DEEZER_ENABLED: "true"
-      # NODELINK_SOURCES_DEEZER_ARL: ""
-      # NODELINK_SOURCES_DEEZER_DECRYPTIONKEY: ""
-
-      # Bandcamp
-      # NODELINK_SOURCES_BANDCAMP_ENABLED: "true"
-
-      # SoundCloud
-      # NODELINK_SOURCES_SOUNDCLOUD_ENABLED: "true"
-
-      # Local Source
-      # NODELINK_SOURCES_LOCAL_ENABLED: "true"
-      # NODELINK_SOURCES_LOCAL_BASEPATH: "./local-music/"
-
-      # HTTP Source
-      # NODELINK_SOURCES_HTTP_ENABLED: "true"
-
-      # Vimeo
-      # NODELINK_SOURCES_VIMEO_ENABLED: "true"
-
-      # Telegram
-      # NODELINK_SOURCES_TELEGRAM_ENABLED: "true"
-
-      # Bilibili
-      # NODELINK_SOURCES_BILIBILI_ENABLED: "true"
-      # NODELINK_SOURCES_BILIBILI_SESSDATA: ""
-
-      # JioSaavn
-      # NODELINK_SOURCES_JIOSAAVN_ENABLED: "true"
-      # NODELINK_SOURCES_JIOSAAVN_PLAYLISTLOADLIMIT: "50"
-      # NODELINK_SOURCES_JIOSAAVN_ARTISTLOADLIMIT: "20"
-
-      # Google TTS
-      # NODELINK_SOURCES_GOOGLE-TTS_ENABLED: "true"
-      # NODELINK_SOURCES_GOOGLE-TTS_LANGUAGE: "en-US"
-
       # YouTube
       # NODELINK_SOURCES_YOUTUBE_ENABLED: "true"
       # NODELINK_SOURCES_YOUTUBE_ALLOWITAG: "[]" # MUST be a JSON array string
@@ -155,15 +107,6 @@ services:
       # NODELINK_SOURCES_YOUTUBE_CLIENTS_SETTINGS_TV_REFRESHTOKEN: '["TOKEN_HERE"]' # MUST be a JSON array string
       NODELINK_SOURCES_YOUTUBE_CIPHER_URL: "https://cipher.kikkia.dev/api"
       # NODELINK_SOURCES_YOUTUBE_CIPHER_TOKEN: ""
-
-      # Instagram
-      # NODELINK_SOURCES_INSTAGRAM_ENABLED: "true"
-
-      # Kwai
-      # NODELINK_SOURCES_KWAI_ENABLED: "true"
-
-      # Twitch
-      # NODELINK_SOURCES_TWITCH_ENABLED: "true"
 
       # Spotify
       # NODELINK_SOURCES_SPOTIFY_ENABLED: "true"
@@ -187,32 +130,20 @@ services:
       # NODELINK_SOURCES_APPLEMUSIC_ALBUMPAGELOADCONCURRENCY: "5"
       # NODELINK_SOURCES_APPLEMUSIC_ALLOWEXPLICIT: "true"
 
-      # Tidal
-      # NODELINK_SOURCES_TIDAL_ENABLED: "true"
-      # NODELINK_SOURCES_TIDAL_TOKEN: ""
-      # NODELINK_SOURCES_TIDAL_COUNTRYCODE: "US"
-      # NODELINK_SOURCES_TIDAL_PLAYLISTLOADLIMIT: "2"
-      # NODELINK_SOURCES_TIDAL_PLAYLISTPAGELOADCONCURRENCY: "5"
+      # Deezer
+      # NODELINK_SOURCES_DEEZER_ENABLED: "true"
+      # NODELINK_SOURCES_DEEZER_ARL: ""
+      # NODELINK_SOURCES_DEEZER_DECRYPTIONKEY: ""
 
-      # Pandora
-      # NODELINK_SOURCES_PANDORA_ENABLED: "true"
-      # NODELINK_SOURCES_PANDORA_REMOTETOKENURL: "https://get.1lucas1apk.fun/pandora/gettoken"
-
-      # Other Sources
-      # NODELINK_SOURCES_NICOVIDEO_ENABLED: "true"
-      # NODELINK_SOURCES_REDDIT_ENABLED: "true"
-      # NODELINK_SOURCES_LASTFM_ENABLED: "true"
+      # SoundCloud
+      # NODELINK_SOURCES_SOUNDCLOUD_ENABLED: "true"
 
       # --- Lyrics Configuration ---
-      # NODELINK_LYRICS_FALLBACKSOURCE: "genius"
-      # NODELINK_LYRICS_YOUTUBE_ENABLED: "true"
-      # NODELINK_LYRICS_GENIUS_ENABLED: "true"
-      # NODELINK_LYRICS_MUSIXMATCH_ENABLED: "true"
-      # NODELINK_LYRICS_MUSIXMATCH_SIGNATURESECRET: ""
+      # NODELINK_LYRICS_FALLBACKSOURCE: "lrclib"
+      # NODELINK_LYRICS_PREFERREDSOURCES: '["lrcRed", "lrclib", "youtube"]' # MUST be a JSON array string
+      # NODELINK_LYRICS_LRCRED_ENABLED: "true"
       # NODELINK_LYRICS_LRCLIB_ENABLED: "true"
-      # NODELINK_LYRICS_BILIBILI_ENABLED: "true"
-      # NODELINK_LYRICS_APPLEMUSIC_ENABLED: "true"
-      # NODELINK_LYRICS_APPLEMUSIC_ADVANCESEARCH: "true"
+      # NODELINK_LYRICS_YOUTUBE_ENABLED: "true"
 
       # --- Audio Configuration ---
       # NODELINK_AUDIO_QUALITY: "high"
@@ -255,7 +186,6 @@ services:
       # NODELINK_MIX_AUTOCLEANUP: "true"
 
     # volumes:
-    #   - ./local-music:/app/local-music
     #   - ./logs:/app/logs
     #   - ./.cache:/app/.cache
     restart: unless-stopped
