@@ -298,7 +298,7 @@ export default class LRCLIBLyrics {
      * @param format - Requested output format (synced or plain).
      * @returns Lyrics result or an empty payload when the item has no lyrics.
      */
-    buildLyricsResult(match, format = 'plain') {
+    buildLyricsResult(match, format = 'synced') {
         if (format === 'synced') {
             if (match.syncedLyrics) {
                 const lines = this.parseLrc(match.syncedLyrics);
@@ -360,7 +360,7 @@ export default class LRCLIBLyrics {
      * @param format - Desired lyrics format (synced or plain).
      * @returns Lyrics payload, empty result, or structured error response.
      */
-    async getLyrics(trackInfo, _language, format = 'plain') {
+    async getLyrics(trackInfo, _language, format = 'synced') {
         const parsedTrack = parseTrackQuery(trackInfo.title);
         const sanitizedAuthor = cleanMetadata(trackInfo.author, false);
         const artist = parsedTrack.artist ?? sanitizedAuthor;

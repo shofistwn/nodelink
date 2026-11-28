@@ -299,7 +299,7 @@ export default class LyricsManager {
     name: string | undefined,
     trackInfo: TrackInfoLike,
     language?: string,
-    format: LyricsFormat = 'plain'
+    format: LyricsFormat = 'synced'
   ): Promise<LyricsLoadResult> {
     try {
       return await source.getLyrics(trackInfo, language, format)
@@ -316,7 +316,7 @@ export default class LyricsManager {
     skipTrackSource = false,
     requestedSource?: string,
     type: LyricsRequestType = 'lyrics',
-    format: LyricsFormat = 'plain'
+    format: LyricsFormat = 'synced'
   ): Promise<LyricsLoadResult> {
     if (!decodedTrack?.info?.sourceName || !decodedTrack.info?.uri) {
       logger(

@@ -92,7 +92,7 @@ async function handler(nodelink, req, res, sendResponse, parsedUrl) {
     const language = getLanguageFromQuery(parsedUrl);
     const source = getSourceFromQuery(parsedUrl);
     const type = getTypeFromQuery(parsedUrl);
-    const format = getFormatFromQuery(parsedUrl) ?? 'plain';
+    const format = getFormatFromQuery(parsedUrl) ?? 'synced';
     if (!encodedTrack) {
         logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE);
         sendErrorResponse(req, res, 400, 'Bad Request', MISSING_ENCODED_TRACK_MESSAGE, parsedUrl.pathname);

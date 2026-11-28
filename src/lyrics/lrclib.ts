@@ -457,7 +457,7 @@ export default class LRCLIBLyrics {
    */
   private buildLyricsResult(
     match: LRCLibSearchItem,
-    format: LyricsFormat = 'plain'
+    format: LyricsFormat = 'synced'
   ): LyricsResult {
     if (format === 'synced') {
       if (match.syncedLyrics) {
@@ -531,7 +531,7 @@ export default class LRCLIBLyrics {
   public async getLyrics(
     trackInfo: TrackInfo,
     _language?: string,
-    format: LyricsFormat = 'plain'
+    format: LyricsFormat = 'synced'
   ): Promise<LyricsResult> {
     const parsedTrack = parseTrackQuery(trackInfo.title)
     const sanitizedAuthor = cleanMetadata(trackInfo.author, false)

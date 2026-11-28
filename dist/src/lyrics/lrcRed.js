@@ -113,7 +113,7 @@ export default class LrcRedLyrics {
     async setup() {
         return true;
     }
-    async getLyrics(track, _language, format = 'plain') {
+    async getLyrics(track, _language, format = 'synced') {
         const proxy = this._getProxy();
         const headers = {
             accept: 'application/json, text/plain, */*',

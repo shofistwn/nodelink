@@ -107,7 +107,7 @@ export default class YouTubeLyrics {
   public async getLyrics(
     trackInfo: YouTubeLyricsTrackInfo,
     language?: string,
-    format: LyricsFormat = 'plain'
+    format: LyricsFormat = 'synced'
   ): Promise<YouTubeLyricsResult> {
     const resolvedTrack = await this.nodelink.sources.resolve(
       trackInfo.uri,

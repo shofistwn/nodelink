@@ -154,7 +154,7 @@ test('LyricsManager - format and type parameter support', async (t) => {
   )
 
   await t.test(
-    'defaults to plain lyrics when format is not specified',
+    'defaults to synced lyrics when format is not specified',
     async () => {
       const manager = new LyricsManager(createMockContext())
       manager.lyricsSources.set('lrclib', createMockSource(getSyncedResult()))
@@ -170,8 +170,8 @@ test('LyricsManager - format and type parameter support', async (t) => {
 
       assert.equal(result.loadType, 'lyrics')
       if (result.loadType === 'lyrics') {
-        assert.equal(result.data.synced, false)
-        assert.equal(result.data.lines?.[0]?.time, 0)
+        assert.equal(result.data.synced, true)
+        assert.equal(result.data.lines?.[0]?.time, 5000)
       }
     }
   )

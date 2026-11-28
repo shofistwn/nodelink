@@ -75,7 +75,7 @@ export default class YouTubeLyrics {
      * @param format - Desired lyrics format (synced or plain).
      * @returns Lyrics payload, empty result, or provider error.
      */
-    async getLyrics(trackInfo, language, format = 'plain') {
+    async getLyrics(trackInfo, language, format = 'synced') {
         const resolvedTrack = await this.nodelink.sources.resolve(trackInfo.uri, trackInfo.sourceName);
         let captionTracks = resolvedTrack.data?.pluginInfo?.captions;
         if (typeof captionTracks === 'string') {

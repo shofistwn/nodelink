@@ -161,7 +161,7 @@ export default class LrcRedLyrics {
   async getLyrics(
     track: TrackInfo,
     _language?: string,
-    format: LyricsFormat = 'plain'
+    format: LyricsFormat = 'synced'
   ): Promise<LyricsResult> {
     const proxy = this._getProxy()
     const headers = {

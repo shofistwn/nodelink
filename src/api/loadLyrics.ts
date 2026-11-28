@@ -246,7 +246,7 @@ async function handler(
   const language = getLanguageFromQuery(parsedUrl)
   const source = getSourceFromQuery(parsedUrl)
   const type = getTypeFromQuery(parsedUrl)
-  const format = getFormatFromQuery(parsedUrl) ?? 'plain'
+  const format = getFormatFromQuery(parsedUrl) ?? 'synced'
 
   if (!encodedTrack) {
     logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE)

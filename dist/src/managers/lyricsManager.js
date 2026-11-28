@@ -117,7 +117,7 @@ export default class LyricsManager {
         }
     }
     /* INFO: A provider that throws must not abort the search, so a throw becomes an error result like any other failure */
-    async _fetchFrom(source, name, trackInfo, language, format = 'plain') {
+    async _fetchFrom(source, name, trackInfo, language, format = 'synced') {
         try {
             return await source.getLyrics(trackInfo, language, format);
         }
@@ -127,7 +127,7 @@ export default class LyricsManager {
             return { loadType: 'error', data: { message, severity: 'fault' } };
         }
     }
-    async loadLyrics(decodedTrack, language, skipTrackSource = false, requestedSource, type = 'lyrics', format = 'plain') {
+    async loadLyrics(decodedTrack, language, skipTrackSource = false, requestedSource, type = 'lyrics', format = 'synced') {
         if (!decodedTrack?.info?.sourceName || !decodedTrack.info?.uri) {
             logger('warn', 'Lyrics', 'Invalid track object provided to loadLyrics', decodedTrack);
             return {
