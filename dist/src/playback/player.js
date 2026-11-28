@@ -2804,7 +2804,7 @@ export class Player {
         const lyricsManager = this.nodelink.lyrics ?? (await this.nodelink.getLyricsManager?.());
         if (!lyricsManager)
             return;
-        const lyricsData = await lyricsManager.loadLyrics({ info: this.track.info }, undefined, this.skipTrackSource);
+        const lyricsData = await lyricsManager.loadLyrics({ info: this.track.info }, undefined, this.skipTrackSource, undefined, 'lyrics', 'synced');
         if (lyricsData && lyricsData.loadType === 'lyrics') {
             const lines = lyricsData.data.lines.map((line) => ({
                 timestamp: line.time,

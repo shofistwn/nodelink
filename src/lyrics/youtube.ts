@@ -1,3 +1,4 @@
+import type { LyricsFormat } from '../typings/lyrics/lyrics.types.ts'
 import type {
   NodelinkInstanceForYouTubeLyrics,
   YouTubeCaptionResponse,
@@ -100,11 +101,13 @@ export default class YouTubeLyrics {
    * Loads lyrics for a track using YouTube captions.
    * @param trackInfo - Track metadata to resolve captions.
    * @param language - Optional target language code.
+   * @param format - Desired lyrics format (synced or plain).
    * @returns Lyrics payload, empty result, or provider error.
    */
   public async getLyrics(
     trackInfo: YouTubeLyricsTrackInfo,
-    language?: string
+    language?: string,
+    format: LyricsFormat = 'plain'
   ): Promise<YouTubeLyricsResult> {
     const resolvedTrack = await this.nodelink.sources.resolve(
       trackInfo.uri,
@@ -173,20 +176,23 @@ export default class YouTubeLyrics {
       return { loadType: 'empty', data: {} }
     }
 
+    const isSynced = format === 'synced'
+
     const lines = lyrics.events
       .map((event) => {
         const text = event.segs?.map((segment) => segment.utf8).join('') || ''
-        const words =
-          event.segs?.map((segment) => ({
-            text: decodeCaptionText(segment.utf8),
-            timestamp: event.tStartMs + (segment.tOffsetMs || 0),
-            duration: 0
-          })) || []
+        const words = isSynced
+          ? event.segs?.map((segment) => ({
+              text: decodeCaptionText(segment.utf8),
+              timestamp: event.tStartMs + (segment.tOffsetMs || 0),
+              duration: 0
+            })) || []
+          : []
 
         return {
           text: decodeCaptionText(text),
-          time: event.tStartMs,
-          duration: event.dDurationMs || 0,
+          time: isSynced ? event.tStartMs : 0,
+          duration: isSynced ? event.dDurationMs || 0 : 0,
           words
         }
       })
@@ -196,7 +202,7 @@ export default class YouTubeLyrics {
       loadType: 'lyrics',
       data: {
         name: trackLang.name,
-        synced: true,
+        synced: isSynced,
         lang: trackLang.languageCode,
         lines,
         langs

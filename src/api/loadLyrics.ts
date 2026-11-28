@@ -1,4 +1,7 @@
-import type { LyricsFormat, LyricsRequestType } from '../managers/lyricsManager.ts'
+import type {
+  LyricsFormat,
+  LyricsRequestType
+} from '../managers/lyricsManager.ts'
 import type {
   ApiNodelinkServer,
   ApiRequest,
@@ -120,53 +123,45 @@ interface LoadLyricsRuntime extends ApiNodelinkServer {
   workerManager: LyricsWorkerManager | null
 
   /**
-   * Local lyrics manager used in single-process mode.
+   * Core lyrics manager instance.
    */
   lyrics: LyricsManagerRuntime
 }
 
 /**
- * Default validation message used when the `encodedTrack` query parameter is
- * missing or empty.
+ * Missing encoded track error message.
  */
-const MISSING_ENCODED_TRACK_MESSAGE = 'Missing encodedTrack parameter.'
+const MISSING_ENCODED_TRACK_MESSAGE =
+  'Missing encodedTrack query parameter for lyrics.'
 
 /**
- * Reads and normalizes the `encodedTrack` query string parameter.
+ * Reads the required `encodedTrack` query string parameter.
  *
  * @param parsedUrl - Parsed request URL.
- * @returns Normalized encoded track string, or `null` when the parameter is
- * missing or empty.
+ * @returns Encoded track token or `undefined` when absent.
  */
-function getEncodedTrackFromQuery(parsedUrl: URL): string | null {
-  const encodedTrack = parsedUrl.searchParams.get('encodedTrack')?.trim()
-  if (!encodedTrack) {
-    return null
-  }
+function getEncodedTrackFromQuery(parsedUrl: URL): string | undefined {
+  return parsedUrl.searchParams.get('encodedTrack')?.trim() || undefined
+}
 
-  return encodedTrack.replace(/ /g, '+')
+/**
+ * Reads the optional `language` query string parameter.
+ *
+ * @param parsedUrl - Parsed request URL.
+ * @returns Target language code or `undefined` when absent.
+ */
+function getLanguageFromQuery(parsedUrl: URL): string | undefined {
+  return parsedUrl.searchParams.get('language')?.trim() || undefined
 }
 
 /**
  * Reads the optional `source` query string parameter.
  *
  * @param parsedUrl - Parsed request URL.
- * @returns Selected lyrics source name, or `undefined` when absent.
+ * @returns Requested lyrics provider name or `undefined` when absent.
  */
 function getSourceFromQuery(parsedUrl: URL): string | undefined {
-  const source = parsedUrl.searchParams.get('source')?.trim()
-  return source ? source : undefined
-}
-
-/**
- * Reads the optional `lang` query string parameter.
- *
- * @param parsedUrl - Parsed request URL.
- * @returns Non-empty language string, or `undefined` when absent.
- */
-function getLanguageFromQuery(parsedUrl: URL): string | undefined {
-  const language = parsedUrl.searchParams.get('lang')?.trim()
-  return language ? language : undefined
+  return parsedUrl.searchParams.get('source')?.trim() || undefined
 }
 
 /**
@@ -188,7 +183,9 @@ export function getFormatFromQuery(parsedUrl: URL): LyricsFormat | undefined {
  * @param parsedUrl - Parsed request URL.
  * @returns Normalized lyrics request type (`onlyCaptions` or `lyrics`), or `undefined` when absent.
  */
-export function getTypeFromQuery(parsedUrl: URL): LyricsRequestType | undefined {
+export function getTypeFromQuery(
+  parsedUrl: URL
+): LyricsRequestType | undefined {
   const raw = parsedUrl.searchParams.get('type')?.trim().toLowerCase()
   if (raw === 'onlycaptions' || raw === 'captions') return 'onlyCaptions'
   if (raw === 'lyrics') return 'lyrics'
@@ -207,11 +204,7 @@ function getLoadLyricsRuntime(
 ): LoadLyricsRuntime | null {
   const runtime = nodelink as ApiNodelinkServer & Partial<LoadLyricsRuntime>
 
-  if (
-    runtime.sourceWorkerManager === undefined ||
-    runtime.workerManager === undefined ||
-    runtime.lyrics === undefined
-  ) {
+  if (!runtime.lyrics || typeof runtime.lyrics.loadLyrics !== 'function') {
     return null
   }
 
@@ -253,7 +246,7 @@ async function handler(
   const language = getLanguageFromQuery(parsedUrl)
   const source = getSourceFromQuery(parsedUrl)
   const type = getTypeFromQuery(parsedUrl)
-  const format = getFormatFromQuery(parsedUrl)
+  const format = getFormatFromQuery(parsedUrl) ?? 'plain'
 
   if (!encodedTrack) {
     logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE)

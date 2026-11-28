@@ -203,7 +203,7 @@ export interface YouTubeLyricsData {
   /**
    * YouTube captions are always synced in this provider.
    */
-  synced: true
+  synced: boolean
 
   /**
    * Selected caption language code.

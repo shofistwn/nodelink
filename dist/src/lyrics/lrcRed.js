@@ -113,7 +113,7 @@ export default class LrcRedLyrics {
     async setup() {
         return true;
     }
-    async getLyrics(track) {
+    async getLyrics(track, _language, format = 'plain') {
         const proxy = this._getProxy();
         const headers = {
             accept: 'application/json, text/plain, */*',
@@ -176,12 +176,15 @@ export default class LrcRedLyrics {
             const lines = this._parseTtml(lyricsResponse.body);
             if (!lines.length)
                 return { loadType: 'empty', data: {} };
+            const isSynced = format === 'synced';
             return {
                 loadType: 'lyrics',
                 data: {
                     name: detail.title ?? track.title,
-                    synced: true,
-                    lines,
+                    synced: isSynced,
+                    lines: isSynced
+                        ? lines
+                        : lines.map((l) => ({ ...l, time: 0, duration: 0, words: [] })),
                     attribution: {
                         name: 'lrc.red',
                         url: detail.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`

@@ -4106,7 +4106,10 @@ export class Player {
     const lyricsData = await lyricsManager.loadLyrics(
       { info: this.track.info },
       undefined,
-      this.skipTrackSource
+      this.skipTrackSource,
+      undefined,
+      'lyrics',
+      'synced'
     )
 
     if (lyricsData && lyricsData.loadType === 'lyrics') {

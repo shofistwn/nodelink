@@ -35,82 +35,81 @@ export interface TrackInfoLike {
   /** Provider identifier (for example a YouTube video ID). */
   identifier?: string
   /** Album name when known. */
-  albumName?: string
+  albumName?: string | null
+  /** Album artwork URL. */
+  artworkUrl?: string | null
 }
 
 /**
- * Lyrics loading mode requested by callers.
+ * Distinguishes full lyrics from video captions.
  * @public
  */
-export type LyricsRequestType = 'lyrics' | 'onlyCaptions'
+export type LyricsRequestType = 'onlyCaptions' | 'lyrics'
 
 /**
- * Lyrics presentation format requested by callers.
+ * Format mode for lyrics requests.
  * @public
  */
 export type LyricsFormat = 'synced' | 'plain'
 
 /**
- * Unified line structure used by lyrics payloads.
+ * Single line in a lyrics document with timing information.
  * @public
  */
 export interface LyricsLine {
-  /** Line text. */
+  /** Text content of the line. */
   text: string
-  /** Line start time in milliseconds. */
+  /** Start time in milliseconds. */
   time: number
-  /** Line duration in milliseconds. */
+  /** Duration in milliseconds. */
   duration: number
-  /** Optional per-word timing information. */
-  words?: Array<Record<string, unknown>>
-  /** Optional semantic line type (spoken/sung lyric vs instrumental break). */
+  /** Optional word-level timing breakdown. */
+  words?: unknown[]
+  /** Optional classification of the line. */
   kind?: 'lyric' | 'instrumental'
-  /** Optional section label (e.g. Verse, Chorus, Bridge, Intro). */
+  /** Optional structural section tag. */
   section?: string
-  /** Whether the line represents background/harmony vocals. */
+  /** Whether the line is a background vocal. */
   isBackground?: boolean
 }
 
 /**
- * Success payload for lyrics responses.
+ * Unified lyrics payload returned by providers.
  * @public
  */
 export interface LyricsData {
-  /** Display name for the lyrics source/variant. */
+  /** Name of the song. */
   name?: string
-  /** Whether lines include timing information. */
+  /** Whether line timings are available. */
   synced?: boolean
-  /** Lyrics lines. */
+  /** Array of timed lyrics lines. */
   lines?: LyricsLine[]
-  /** Provider that produced the final payload. */
+  /** Source provider name. */
   provider?: string
-  /** Whether payload represents musical lyrics or raw source captions. */
+  /** Target language code if applicable. */
+  lang?: string
+  /** Available language options for captions. */
+  langs?: unknown[]
+  /** Classification of the text. */
   kind?: 'lyrics' | 'captions'
-  /** End timestamp (ms) of the instrumental intro before the first line. */
+  /** End timestamp of the instrumental intro in milliseconds. */
   introEndMs?: number
-  /** Start timestamp (ms) of the instrumental outro after the last line. */
+  /** Start timestamp of the instrumental outro in milliseconds. */
   outroStartMs?: number
-  /** Attribution required by some lyrics providers. */
-  attribution?: {
-    name: string
-    url: string
-    submitter?: { name: string; url: string }
-  }
+  [key: string]: unknown
 }
 
 /**
- * Error payload for lyrics responses.
+ * Error detail payload for failed lyrics lookups.
  * @public
  */
 export interface LyricsErrorData {
-  /** Human-readable error message. */
-  message: string
-  /** Error severity bucket. */
-  severity: string
+  message?: string
+  severity?: string
 }
 
 /**
- * Result returned by lyrics providers and manager operations.
+ * Result variant for lyrics operations.
  * @public
  */
 export type LyricsLoadResult =
@@ -119,26 +118,15 @@ export type LyricsLoadResult =
   | { loadType: 'error'; data: LyricsErrorData }
 
 /**
- * Minimal NodeLink context required by this manager.
+ * Application context required by the lyrics manager.
  * @public
  */
 export interface LyricsManagerContext {
-  /** Server options. */
   options: NodelinkConfig
-  /** Source manager accessor. */
   sources?: {
-    /** Re-resolves a track URI into reliable source metadata. */
-    resolve: (uri: string) => Promise<SourceResult>
+    resolve?: (identifier: string, sourceName?: string) => Promise<SourceResult>
   } | null
-  /** Shared proxy pool. */
-  proxyManager?: {
-    getBestProxy: (
-      sourceName: string
-    ) =>
-      | { target?: { url: string; username?: string; password?: string } }
-      | undefined
-    report?: (proxyUrl: string, success: boolean, statusCode: number) => void
-  }
+  sourceHealthManager?: unknown
 }
 
 /**
@@ -151,7 +139,8 @@ export interface LyricsSourceInstance {
   /** Fetches lyrics for a track. */
   getLyrics: (
     trackInfo: TrackInfoLike,
-    language?: string
+    language?: string,
+    format?: LyricsFormat
   ) => Promise<LyricsLoadResult>
 }
 
@@ -193,16 +182,6 @@ const isLyricsSourceEnabled = (
 
   const enabled = (sourceConfig as { enabled?: unknown }).enabled
   return enabled === true
-}
-
-const getLyricsQualityTier = (result: LyricsLoadResult): number => {
-  if (result.loadType !== 'lyrics') return 0
-  const lines = result.data.lines ?? []
-  if (lines.some((line) => Array.isArray(line.words) && line.words.length > 0)) {
-    return 3
-  }
-  if (result.data.synced) return 2
-  return 1
 }
 
 const enrichTemporalMetadata = (
@@ -248,9 +227,13 @@ const toPlainLyrics = (data: LyricsData): LyricsData => {
   }
 }
 
+/**
+ * Manages lyrics provider discovery, loading, and fallback lookups.
+ * @public
+ */
 export default class LyricsManager {
-  nodelink: LyricsManagerContext
-  lyricsSources: Map<string, LyricsSourceInstance>
+  public nodelink: LyricsManagerContext
+  public lyricsSources: Map<string, LyricsSourceInstance>
 
   constructor(nodelink: LyricsManagerContext) {
     this.nodelink = nodelink
@@ -262,51 +245,44 @@ export default class LyricsManager {
     const __dirname = path.dirname(__filename)
     const lyricsDir = path.join(__dirname, '../lyrics')
 
-    this.lyricsSources.clear()
-
     try {
       await fs.access(lyricsDir)
-      const files = await fs.readdir(lyricsDir)
-      const jsFiles = files.filter(
-        (f) => f.endsWith('.js') || f.endsWith('.ts')
-      )
-      const toLoad = jsFiles.filter((f) => {
-        const name = path.basename(f, path.extname(f))
-        return isLyricsSourceEnabled(this.nodelink.options?.lyrics, name)
+      const files = await fs.readdir(lyricsDir, { withFileTypes: true })
+
+      const jsFiles = files
+        .filter((file) => file.isFile() && /\.(js|ts)$/.test(file.name))
+        .map((file) => file.name)
+
+      const toLoad = jsFiles.filter((file) => {
+        const name = path.basename(file, path.extname(file))
+        return isLyricsSourceEnabled(this.nodelink.options.lyrics, name)
       })
 
-      await Promise.all(
-        toLoad.map(async (file) => {
-          const name = path.basename(file, path.extname(file))
-          const filePath = path.join(lyricsDir, file)
-          const fileUrl = new URL(`file://${filePath.replace(/\\/g, '/')}`)
-          const importedModule = (await import(fileUrl.href)) as {
-            default?: LyricsSourceConstructor
-          }
-          const Mod = importedModule.default
+      for (const file of toLoad) {
+        const name = path.basename(file, path.extname(file))
+        const filePath = path.join(lyricsDir, file)
+        const fileUrl = `${filePath}?t=${Date.now()}`
+        const importedModule = (await import(fileUrl)) as {
+          default?: LyricsSourceConstructor
+        }
+        const Mod = importedModule.default
 
-          if (typeof Mod !== 'function') {
-            logger(
-              'warn',
-              'Lyrics',
-              `Invalid lyrics source module export for: ${name}`
-            )
-            return
-          }
+        if (!Mod) {
+          logger(
+            'warn',
+            'Lyrics',
+            `Invalid lyrics source module export for: ${name}`
+          )
+          continue
+        }
 
-          const instance = new Mod(this.nodelink)
-          if (await instance.setup()) {
-            this.lyricsSources.set(name, instance)
-            logger('info', 'Lyrics', `Loaded lyrics source: ${name}`)
-          } else {
-            logger(
-              'error',
-              'Lyrics',
-              `Failed setup for lyrics source: ${name}; source not available.`
-            )
-          }
-        })
-      )
+        const instance = new Mod(this.nodelink)
+
+        if (instance.setup && (await instance.setup())) {
+          this.lyricsSources.set(name, instance)
+          logger('info', 'Lyrics', `Loaded lyrics source: ${name}`)
+        }
+      }
     } catch {
       logger(
         'info',
@@ -322,10 +298,11 @@ export default class LyricsManager {
     source: LyricsSourceInstance,
     name: string | undefined,
     trackInfo: TrackInfoLike,
-    language?: string
+    language?: string,
+    format: LyricsFormat = 'plain'
   ): Promise<LyricsLoadResult> {
     try {
-      return await source.getLyrics(trackInfo, language)
+      return await source.getLyrics(trackInfo, language, format)
     } catch (e) {
       const message = getErrorMessage(e)
       logger('warn', 'Lyrics', `Lyrics source ${name} threw: ${message}`)
@@ -339,7 +316,7 @@ export default class LyricsManager {
     skipTrackSource = false,
     requestedSource?: string,
     type: LyricsRequestType = 'lyrics',
-    format?: LyricsFormat
+    format: LyricsFormat = 'plain'
   ): Promise<LyricsLoadResult> {
     if (!decodedTrack?.info?.sourceName || !decodedTrack.info?.uri) {
       logger(
@@ -417,15 +394,18 @@ export default class LyricsManager {
       )
       const requestedLyrics = await requestedLyricsSource.getLyrics(
         trackInfo,
-        language
+        language,
+        format
       )
       if (requestedLyrics?.loadType === 'lyrics') {
         requestedLyrics.data.provider = requestedName
+        requestedLyrics.data.kind = 'lyrics'
         if (format === 'synced') {
           if (!requestedLyrics.data.synced) {
             return { loadType: 'empty', data: {} }
           }
-        } else if (format === 'plain') {
+          enrichTemporalMetadata(requestedLyrics.data, trackInfo.length)
+        } else {
           requestedLyrics.data = toPlainLyrics(requestedLyrics.data)
         }
       }
@@ -446,7 +426,8 @@ export default class LyricsManager {
         lyricsSource,
         sourceName,
         trackInfo,
-        language
+        language,
+        format
       )
       if (captions?.loadType === 'lyrics') {
         captions.data.provider = sourceName
@@ -462,49 +443,19 @@ export default class LyricsManager {
 
     let youtubeCaptions: LyricsLoadResult | null = null
     let lastError: LyricsLoadResult | null = null
-    let sawEmpty = false
 
-    if (lyricsSource && !skipTrackSource) {
-      if (isYouTube) {
-        try {
-          const result = await lyricsSource.getLyrics(trackInfo, language)
-          if (result && result.loadType === 'lyrics') {
-            youtubeCaptions = result
-          }
-        } catch (e) {
-          logger(
-            'warn',
-            'Lyrics',
-            `Failed to fetch YouTube captions for alignment: ${getErrorMessage(e)}`
-          )
+    if (isYouTube && lyricsSource && !skipTrackSource) {
+      try {
+        const result = await lyricsSource.getLyrics(trackInfo, language, format)
+        if (result && result.loadType === 'lyrics') {
+          youtubeCaptions = result
         }
-      } else {
-        const lyrics = await this._fetchFrom(
-          lyricsSource,
-          sourceName,
-          trackInfo,
-          language
+      } catch (e) {
+        logger(
+          'warn',
+          'Lyrics',
+          `Failed to fetch YouTube captions for alignment: ${getErrorMessage(e)}`
         )
-        if (lyrics?.loadType === 'lyrics') {
-          if (format === 'synced' && !lyrics.data.synced) {
-            sawEmpty = true
-          } else {
-            lyrics.data.provider = sourceName
-            lyrics.data.kind = 'lyrics'
-            if (format === 'plain') {
-              lyrics.data = toPlainLyrics(lyrics.data)
-            } else {
-              enrichTemporalMetadata(lyrics.data, trackInfo.length)
-            }
-            return lyrics
-          }
-        }
-
-        if (lyrics?.loadType === 'error') {
-          lastError = lyrics
-        } else {
-          sawEmpty = true
-        }
       }
     }
 
@@ -513,22 +464,39 @@ export default class LyricsManager {
       ...this.lyricsSources.keys()
     ])
 
-    let bestCandidate: {
-      result: Extract<LyricsLoadResult, { loadType: 'lyrics' }>
-      name: string
-      tier: number
-    } | null = null
-
     for (const name of sources) {
       const source = this.lyricsSources.get(name)
-      if (!source || name === sourceName) continue
+      if (!source) continue
+
+      if (isYouTube && name === 'youtube') {
+        if (youtubeCaptions && youtubeCaptions.loadType === 'lyrics') {
+          if (format === 'synced' && !youtubeCaptions.data.synced) {
+            continue
+          }
+          youtubeCaptions.data.provider = name
+          youtubeCaptions.data.kind = 'captions'
+          if (format === 'plain') {
+            youtubeCaptions.data = toPlainLyrics(youtubeCaptions.data)
+          } else {
+            enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length)
+          }
+          return youtubeCaptions
+        }
+        continue
+      }
 
       logger(
         'debug',
         'Lyrics',
         `Trying lyrics source ${name} for ${trackInfo?.title || 'Unknown Title'}.`
       )
-      const lyrics = await this._fetchFrom(source, name, trackInfo, language)
+      const lyrics = await this._fetchFrom(
+        source,
+        name,
+        trackInfo,
+        language,
+        format
+      )
 
       if (lyrics?.loadType === 'error') {
         lastError = lyrics
@@ -536,80 +504,54 @@ export default class LyricsManager {
       }
 
       if (lyrics?.loadType === 'lyrics') {
-        if (format === 'synced' && !lyrics.data.synced) {
-          continue
+        if (format === 'synced') {
+          if (!lyrics.data.synced) {
+            // Not synced, lempar ke provider selanjutnya
+            continue
+          }
+
+          if (
+            isYouTube &&
+            youtubeCaptions?.loadType === 'lyrics' &&
+            Array.isArray(lyrics.data.lines) &&
+            Array.isArray(youtubeCaptions.data.lines)
+          ) {
+            try {
+              logger(
+                'debug',
+                'Lyrics',
+                `Aligning ${name} lyrics with YouTube timing...`
+              )
+              const alignedLines = alignLyrics(
+                lyrics.data
+                  .lines as unknown as import('../typings/modules/lyricsAligner.types.ts').AlignableLyricsLine[],
+                youtubeCaptions.data as unknown as import('../typings/modules/lyricsAligner.types.ts').YouTubeLyricsAlignmentData
+              )
+              lyrics.data.lines = alignedLines
+            } catch (alignErr) {
+              logger(
+                'warn',
+                'Lyrics',
+                `Failed to align lyrics: ${getErrorMessage(alignErr)}`
+              )
+            }
+          }
+
+          lyrics.data.provider = name
+          lyrics.data.kind = 'lyrics'
+          enrichTemporalMetadata(lyrics.data, trackInfo.length)
+          return lyrics
         }
 
-        const tier = getLyricsQualityTier(lyrics)
-        if (!bestCandidate || tier > bestCandidate.tier) {
-          bestCandidate = { result: lyrics, name, tier }
-        }
-        if (tier === 3) {
-          break
-        }
-        continue
-      }
-
-      sawEmpty = true
-    }
-
-    if (bestCandidate) {
-      const { result: lyrics, name } = bestCandidate
-      if (
-        isYouTube &&
-        youtubeCaptions?.loadType === 'lyrics' &&
-        lyrics.data.synced &&
-        Array.isArray(lyrics.data.lines) &&
-        Array.isArray(youtubeCaptions.data.lines) &&
-        format !== 'plain'
-      ) {
-        try {
-          logger(
-            'debug',
-            'Lyrics',
-            `Aligning ${name} lyrics with YouTube timing...`
-          )
-          const alignedLines = alignLyrics(
-            lyrics.data.lines,
-            youtubeCaptions.data
-          )
-          lyrics.data.lines = alignedLines
-        } catch (alignErr) {
-          logger(
-            'warn',
-            'Lyrics',
-            `Failed to align lyrics: ${getErrorMessage(alignErr)}`
-          )
-        }
-      }
-
-      lyrics.data.provider = name
-      lyrics.data.kind = 'lyrics'
-      if (format === 'plain') {
+        // format === 'plain' (default)
+        lyrics.data.provider = name
+        lyrics.data.kind = 'lyrics'
         lyrics.data = toPlainLyrics(lyrics.data)
-      } else {
-        enrichTemporalMetadata(lyrics.data, trackInfo.length)
-      }
-      return lyrics
-    }
-
-    if (isYouTube && youtubeCaptions?.loadType === 'lyrics') {
-      if (format === 'synced' && !youtubeCaptions.data.synced) {
-        // Skip unsynced captions when synced is requested
-      } else {
-        youtubeCaptions.data.provider = sourceName
-        youtubeCaptions.data.kind = 'captions'
-        if (format === 'plain') {
-          youtubeCaptions.data = toPlainLyrics(youtubeCaptions.data)
-        } else {
-          enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length)
-        }
-        return youtubeCaptions
+        return lyrics
       }
     }
 
-    /* INFO: Only report a failure when every provider that answered failed; otherwise the track simply has no lyrics */
-    if (lastError && !sawEmpty) {
+    if (lastError) {
       return lastError
     }
 

@@ -1,42 +1,34 @@
 import { decodeTrack, logger, sendErrorResponse } from '../utils.js';
 /**
- * Default validation message used when the `encodedTrack` query parameter is
- * missing or empty.
+ * Missing encoded track error message.
  */
-const MISSING_ENCODED_TRACK_MESSAGE = 'Missing encodedTrack parameter.';
+const MISSING_ENCODED_TRACK_MESSAGE = 'Missing encodedTrack query parameter for lyrics.';
 /**
- * Reads and normalizes the `encodedTrack` query string parameter.
+ * Reads the required `encodedTrack` query string parameter.
  *
  * @param parsedUrl - Parsed request URL.
- * @returns Normalized encoded track string, or `null` when the parameter is
- * missing or empty.
+ * @returns Encoded track token or `undefined` when absent.
  */
 function getEncodedTrackFromQuery(parsedUrl) {
-    const encodedTrack = parsedUrl.searchParams.get('encodedTrack')?.trim();
-    if (!encodedTrack) {
-        return null;
-    }
-    return encodedTrack.replace(/ /g, '+');
+    return parsedUrl.searchParams.get('encodedTrack')?.trim() || undefined;
+}
+/**
+ * Reads the optional `language` query string parameter.
+ *
+ * @param parsedUrl - Parsed request URL.
+ * @returns Target language code or `undefined` when absent.
+ */
+function getLanguageFromQuery(parsedUrl) {
+    return parsedUrl.searchParams.get('language')?.trim() || undefined;
 }
 /**
  * Reads the optional `source` query string parameter.
  *
  * @param parsedUrl - Parsed request URL.
- * @returns Selected lyrics source name, or `undefined` when absent.
+ * @returns Requested lyrics provider name or `undefined` when absent.
  */
 function getSourceFromQuery(parsedUrl) {
-    const source = parsedUrl.searchParams.get('source')?.trim();
-    return source ? source : undefined;
-}
-/**
- * Reads the optional `lang` query string parameter.
- *
- * @param parsedUrl - Parsed request URL.
- * @returns Non-empty language string, or `undefined` when absent.
- */
-function getLanguageFromQuery(parsedUrl) {
-    const language = parsedUrl.searchParams.get('lang')?.trim();
-    return language ? language : undefined;
+    return parsedUrl.searchParams.get('source')?.trim() || undefined;
 }
 /**
  * Reads the optional `format` query string parameter.
@@ -75,9 +67,7 @@ export function getTypeFromQuery(parsedUrl) {
  */
 function getLoadLyricsRuntime(nodelink) {
     const runtime = nodelink;
-    if (runtime.sourceWorkerManager === undefined ||
-        runtime.workerManager === undefined ||
-        runtime.lyrics === undefined) {
+    if (!runtime.lyrics || typeof runtime.lyrics.loadLyrics !== 'function') {
         return null;
     }
     return runtime;
@@ -102,7 +92,7 @@ async function handler(nodelink, req, res, sendResponse, parsedUrl) {
     const language = getLanguageFromQuery(parsedUrl);
     const source = getSourceFromQuery(parsedUrl);
     const type = getTypeFromQuery(parsedUrl);
-    const format = getFormatFromQuery(parsedUrl);
+    const format = getFormatFromQuery(parsedUrl) ?? 'plain';
     if (!encodedTrack) {
         logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE);
         sendErrorResponse(req, res, 400, 'Bad Request', MISSING_ENCODED_TRACK_MESSAGE, parsedUrl.pathname);

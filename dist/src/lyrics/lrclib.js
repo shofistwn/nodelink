@@ -9,57 +9,62 @@ const FEAT_PATTERN = /\s*[([]\s*(?:ft\.?|feat\.?|featuring)\s+[^)\]]+[)\]]/gi;
 const TIME_TAG_PATTERN = /\[(\d+):(\d{2})(?:\.(\d{2,3}))?\]/g;
 const SEPARATORS = [' - ', ' – ', ' — '];
 /**
- * Removes common video, lyrics, and marketing fragments from titles/authors.
+ * Cleans arbitrary noise from track metadata strings.
  *
- * @param text - Raw title or artist text.
- * @param removeFeaturing - Whether featuring segments should also be removed.
- * @returns Sanitized text used for search and comparison.
+ * @param text - Raw text to clean.
+ * @param aggressive - Whether to apply noise tags removal.
+ * @returns Sanitized string.
  */
-function cleanMetadata(text, removeFeaturing = false) {
-    let result = text;
-    for (const pattern of CLEAN_PATTERNS) {
-        result = result.replace(pattern, '');
+function cleanMetadata(text, aggressive = true) {
+    let result = text.trim();
+    if (aggressive) {
+        for (const pattern of CLEAN_PATTERNS) {
+            result = result.replace(pattern, '');
+        }
     }
-    if (removeFeaturing) {
-        result = result.replace(FEAT_PATTERN, '');
-    }
-    return result.trim();
+    result = result.replace(FEAT_PATTERN, '');
+    return result.replace(/\s+/g, ' ').trim();
 }
 /**
- * Splits a combined `artist - title` string into separate searchable parts.
+ * Extracts and isolates the artist from title strings containing separators.
  *
- * @param query - User-facing track title that may contain an artist prefix.
- * @returns Parsed artist/title pair used for LRCLIB lookup.
+ * @param raw - Raw title string potentially holding artist prefix.
+ * @returns Cleaned title and resolved artist string if found.
  */
-function parseTrackQuery(query) {
-    const cleaned = cleanMetadata(query, true);
-    for (const separator of SEPARATORS) {
-        const index = cleaned.indexOf(separator);
-        if (index > 0 && index < cleaned.length - separator.length) {
+function parseTrackQuery(raw) {
+    const cleaned = cleanMetadata(raw, true);
+    for (const sep of SEPARATORS) {
+        const index = cleaned.indexOf(sep);
+        if (index !== -1) {
             const artist = cleaned.slice(0, index).trim();
-            const title = cleaned.slice(index + separator.length).trim();
+            const title = cleaned.slice(index + sep.length).trim();
             if (artist.length > 0 && title.length > 0) {
-                return { artist, title };
+                return {
+                    title: cleanMetadata(title, true),
+                    artist: cleanMetadata(artist, false)
+                };
             }
         }
     }
-    return { artist: null, title: cleaned };
+    return { title: cleanMetadata(cleaned, true) };
 }
 /**
- * Normalizes text for strict comparisons between LRCLIB results and input.
+ * Converts a text string into an alphanumeric lowercase form for loose equality tests.
  *
- * @param text - Text fragment that should be compared case-insensitively.
- * @param removeFeaturing - Whether featuring tags should be stripped.
- * @returns Lowercased comparable text.
+ * @param text - Candidate string.
+ * @returns Normalized token string.
  */
-function normalizeComparableText(text, removeFeaturing = false) {
-    return cleanMetadata(text, removeFeaturing).toLowerCase();
+function normalizeComparableText(text) {
+    return text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim();
 }
 /**
- * Extracts a record from a JSON-compatible value.
+ * Evaluates whether a raw candidate value qualifies as a generic JSON record.
  *
- * @param value - Candidate JSON value.
- * @returns Record view when the value is object-like, otherwise `null`.
+ * @param value - Candidate input.
+ * @returns Guarded record or null.
  */
 function getRecordFromValue(value) {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -68,59 +73,62 @@ function getRecordFromValue(value) {
     return value;
 }
 /**
- * Reads a named property from a JSON record while preserving index-signature
- * compatibility with the project's strict compiler settings.
+ * Safely extracts a nested member from an unknown record.
  *
- * @param record - JSON object previously narrowed by {@link getRecordFromValue}.
- * @param key - Property name to retrieve.
- * @returns Raw JSON value stored under the requested key, if present.
+ * @param record - Target object.
+ * @param key - Property lookup identifier.
+ * @returns Value or undefined if missing.
  */
 function getRecordValue(record, key) {
-    return record?.[key];
+    if (!record || !(key in record)) {
+        return undefined;
+    }
+    return record[key];
 }
 /**
- * Extracts a string from a JSON-compatible value.
+ * Extracts string values while ensuring string type narrowing.
  *
- * @param value - Candidate JSON value.
- * @returns String value when present, otherwise `null`.
+ * @param value - Candidate input.
+ * @returns Concrete string or undefined.
  */
 function getString(value) {
-    return typeof value === 'string' ? value : null;
+    return typeof value === 'string' ? value : undefined;
 }
 /**
- * Extracts a boolean from a JSON-compatible value.
+ * Extracts boolean values while ensuring boolean type narrowing.
  *
- * @param value - Candidate JSON value.
- * @returns Boolean value when present, otherwise `null`.
+ * @param value - Candidate input.
+ * @returns Concrete boolean or undefined.
  */
 function getBoolean(value) {
-    return typeof value === 'boolean' ? value : null;
+    return typeof value === 'boolean' ? value : undefined;
 }
 /**
- * Narrows a JSON payload into the LRCLIB result shape used by this source.
+ * Deserializes an HTTP search payload into an array of strictly typed items.
  *
- * @param body - Parsed or raw HTTP body returned by the request helper.
- * @returns Valid LRCLIB search entries only.
+ * @param payload - Raw search response body.
+ * @returns Collection of normalized LRCLIB items.
  */
-function parseSearchResults(body) {
-    const payload = typeof body === 'string' ? JSON.parse(body) : body;
-    if (!Array.isArray(payload)) {
-        return [];
-    }
+function parseSearchResults(payload) {
+    const rawList = Array.isArray(payload)
+        ? payload
+        : typeof payload === 'string'
+            ? JSON.parse(payload)
+            : [];
     const results = [];
-    for (const entry of payload) {
+    for (const entry of rawList) {
         const record = getRecordFromValue(entry);
         const trackName = getString(getRecordValue(record, 'trackName'));
         const artistName = getString(getRecordValue(record, 'artistName'));
-        if (!trackName || !artistName) {
+        if (!record || !trackName || !artistName) {
             continue;
         }
         results.push({
-            id: typeof getRecordValue(record, 'id') === 'number'
-                ? getRecordValue(record, 'id')
-                : undefined,
+            id: Number(getRecordValue(record, 'id') ?? 0),
             trackName,
             artistName,
+            albumName: getString(getRecordValue(record, 'albumName')),
+            duration: Number(getRecordValue(record, 'duration') ?? 0),
             instrumental: getBoolean(getRecordValue(record, 'instrumental')) ?? false,
             syncedLyrics: getString(getRecordValue(record, 'syncedLyrics')),
             plainLyrics: getString(getRecordValue(record, 'plainLyrics'))
@@ -129,43 +137,41 @@ function parseSearchResults(body) {
     return results;
 }
 /**
- * Converts a caught failure into a log-safe message.
+ * Flattens thrown errors into simple readable string messages.
  *
- * @param error - Caught runtime failure or helper error text.
- * @returns Human-readable message for logs and API errors.
+ * @param error - Thrown failure.
+ * @returns Human-readable message.
  */
 function getErrorMessage(error) {
-    return error instanceof Error ? error.message : error;
+    return error instanceof Error ? error.message : String(error);
 }
 /**
- * LRCLIB lyrics provider.
+ * LRCLIB lyrics provider implementation.
  */
 export default class LRCLIBLyrics {
     /**
-     * Runtime container passed by the lyrics manager.
+     * Reference to the parent NodeLink instance configuration.
      */
     nodelink;
     proxyIndex = 0;
     /**
-     * Creates a new LRCLIB lyrics provider instance.
+     * Creates an instance of the LRCLIB lyrics provider.
      *
-     * @param nodelink - Runtime container passed by the lyrics manager.
+     * @param nodelink - Application runtime options.
      */
     constructor(nodelink) {
         this.nodelink = nodelink;
     }
     /**
-     * Initializes the LRCLIB provider.
+     * Prepares and initializes the provider.
      *
-     * LRCLIB does not require boot-time authentication or cache warmup.
-     *
-     * @returns `true` because the provider is immediately ready.
+     * @returns Always resolves to true.
      */
     async setup() {
         return true;
     }
     getProxy() {
-        const sourceConfig = this.nodelink.options?.lyrics?.lrclib;
+        const sourceConfig = this.nodelink.options.lyrics?.lrclib;
         const custom = typeof sourceConfig === 'object' && sourceConfig !== null
             ? sourceConfig.proxy
             : undefined;
@@ -180,139 +186,134 @@ export default class LRCLIBLyrics {
             return { url: custom };
         if (custom)
             return custom;
-        return this.nodelink.proxyManager?.getBestProxy('lrclib')?.target;
+        return undefined;
     }
-    reportProxy(proxy, success, statusCode) {
-        if (proxy?.url)
-            this.nodelink.proxyManager?.report?.(proxy.url, success, statusCode);
+    reportProxy(_proxy, _success, _statusCode) {
+        // LRCLIB proxy reporting placeholder
     }
     /**
-     * Parses synced LRCLIB lyrics in LRC format into timed lyric lines.
+     * Parses an LRC string into structured line objects.
      *
-     * This keeps all timestamps attached to a line and derives each line
-     * duration from the next timestamp so consumers receive more useful timing
-     * data than the legacy JavaScript implementation.
-     *
-     * @param lrc - Raw LRCLIB `syncedLyrics` payload.
-     * @returns Sorted lyric lines with millisecond timestamps.
+     * @param lrcText - Raw bracketed LRC string.
+     * @returns Formatted lines with relative durations.
      */
-    parseLrc(lrc) {
+    parseLrc(lrcText) {
+        if (!lrcText)
+            return [];
         const lines = [];
-        const rawLines = lrc.split('\n');
+        const rawLines = lrcText.split('\n');
         for (const rawLine of rawLines) {
             const timestamps = [];
-            let match = TIME_TAG_PATTERN.exec(rawLine);
-            while (match) {
-                const minutes = Number.parseInt(match[1] ?? '0', 10);
-                const seconds = Number.parseInt(match[2] ?? '0', 10);
-                const millisecondsText = (match[3] ?? '0').padEnd(3, '0').slice(0, 3);
-                const milliseconds = Number.parseInt(millisecondsText, 10);
-                timestamps.push(minutes * 60_000 + seconds * 1_000 + milliseconds);
-                match = TIME_TAG_PATTERN.exec(rawLine);
-            }
+            let match;
             TIME_TAG_PATTERN.lastIndex = 0;
-            if (timestamps.length === 0) {
-                continue;
+            while ((match = TIME_TAG_PATTERN.exec(rawLine)) !== null) {
+                const minutes = Number.parseInt(match[1] || '0', 10);
+                const seconds = Number.parseInt(match[2] || '0', 10);
+                const millisecondsText = match[3] || '0';
+                const milliseconds = Number.parseInt(millisecondsText.padEnd(3, '0').slice(0, 3), 10);
+                timestamps.push(minutes * 60 * 1000 + seconds * 1000 + milliseconds);
             }
+            if (timestamps.length === 0)
+                continue;
             const text = rawLine.replace(TIME_TAG_PATTERN, '').trim();
-            const isInstrumental = text.length > 0 &&
-                /^(?:\.{2,}|•{2,}|♪+|\[(?:instrumental|music|interlude|solo|break|intro|outro)\]|end\s+of\s+lyrics?)$/i.test(text);
+            const isInstrumental = text.toLowerCase() === 'instrumental' ||
+                text.toLowerCase() === '[instrumental]' ||
+                text.length === 0;
             for (const time of timestamps) {
                 lines.push({
-                    text,
                     time,
                     duration: 0,
-                    ...(isInstrumental ? { kind: 'instrumental' } : {})
+                    text,
+                    kind: isInstrumental ? 'instrumental' : 'lyric'
                 });
             }
         }
         return this.applyLineDurations(lines);
     }
     /**
-     * Converts plain unsynced lyrics into the unified line structure.
+     * Parses flat line-break separated text into untimed lyric lines.
      *
-     * @param lyrics - Raw plain-text lyrics returned by LRCLIB.
-     * @returns Non-empty lyric lines with zeroed timing metadata.
+     * @param plainText - Unformatted lyrics.
+     * @returns Array of lines with zero timestamps.
      */
-    parsePlainLyrics(lyrics) {
-        return lyrics
+    parsePlainLyrics(plainText) {
+        if (!plainText)
+            return [];
+        return plainText
             .split('\n')
             .map((line) => line.trim())
             .filter((line) => line.length > 0)
             .map((text) => ({
-            text,
             time: 0,
-            duration: 0
+            duration: 0,
+            text,
+            kind: 'lyric'
         }));
     }
     /**
-     * Applies durations to timed lyric lines based on the next timestamp.
+     * Derives line durations based on intervals to following lines.
      *
-     * @param lines - Timed lyrics that may still have zero durations.
-     * @returns Sorted lyric lines with best-effort durations.
+     * @param lines - Ordered input lines.
+     * @returns Lines with enriched duration attributes.
      */
     applyLineDurations(lines) {
-        const sortedLines = [...lines].sort((left, right) => left.time - right.time);
-        return sortedLines
-            .map((line, index) => {
+        const sortedLines = [...lines].sort((a, b) => a.time - b.time);
+        for (let index = 0; index < sortedLines.length; index++) {
+            const currentLine = sortedLines[index];
             const nextLine = sortedLines[index + 1];
-            return {
-                ...line,
-                duration: nextLine && nextLine.time > line.time
-                    ? nextLine.time - line.time
-                    : 0
-            };
-        })
-            .filter((line) => line.text.length > 0);
+            if (!currentLine)
+                continue;
+            currentLine.duration = nextLine
+                ? Math.max(0, nextLine.time - currentLine.time)
+                : 5000;
+        }
+        return sortedLines;
     }
     /**
-     * Selects the most relevant LRCLIB result for the requested track.
+     * Evaluates and picks the most relevant result item from a search result list.
      *
-     * The matching order is:
-     * 1. exact title + exact artist
-     * 2. exact title
-     * 3. first non-instrumental result
-     *
-     * @param results - Candidate LRCLIB search results.
-     * @param title - Sanitized target title.
-     * @param artist - Sanitized target artist.
-     * @returns Best matching LRCLIB entry or `null` when none fit.
+     * @param results - Array of parsed search items.
+     * @param title - Query title.
+     * @param artist - Query artist.
+     * @returns Match with highest title and artist relevance.
      */
     selectBestMatch(results, title, artist) {
-        const normalizedTitle = normalizeComparableText(title, true);
-        const normalizedArtist = normalizeComparableText(artist, false);
-        const exactTrackAndArtist = results.find((result) => !result.instrumental &&
-            normalizeComparableText(result.trackName, true) === normalizedTitle &&
-            normalizeComparableText(result.artistName, false) === normalizedArtist) ?? null;
-        if (exactTrackAndArtist) {
+        const normalizedTitle = normalizeComparableText(title);
+        const normalizedArtist = normalizeComparableText(artist);
+        const exactTrackAndArtist = results.find((item) => normalizeComparableText(item.trackName) === normalizedTitle &&
+            normalizeComparableText(item.artistName) === normalizedArtist &&
+            !item.instrumental);
+        if (exactTrackAndArtist)
             return exactTrackAndArtist;
-        }
-        const exactTrack = results.find((result) => !result.instrumental &&
-            normalizeComparableText(result.trackName, true) === normalizedTitle) ?? null;
-        if (exactTrack) {
+        const exactTrack = results.find((item) => normalizeComparableText(item.trackName) === normalizedTitle &&
+            !item.instrumental);
+        if (exactTrack)
             return exactTrack;
-        }
-        return results.find((result) => !result.instrumental) ?? null;
+        return results[0] ?? null;
     }
     /**
-     * Converts the selected LRCLIB item into the unified lyrics payload.
+     * Converts a resolved search item into a standard lyrics result payload.
      *
      * @param match - Chosen LRCLIB search item.
+     * @param format - Requested output format (synced or plain).
      * @returns Lyrics result or an empty payload when the item has no lyrics.
      */
-    buildLyricsResult(match) {
-        if (match.syncedLyrics) {
-            const lines = this.parseLrc(match.syncedLyrics);
-            if (lines.length > 0) {
-                return {
-                    loadType: 'lyrics',
-                    data: {
-                        name: match.trackName,
-                        synced: true,
-                        lines
-                    }
-                };
+    buildLyricsResult(match, format = 'plain') {
+        if (format === 'synced') {
+            if (match.syncedLyrics) {
+                const lines = this.parseLrc(match.syncedLyrics);
+                if (lines.length > 0) {
+                    return {
+                        loadType: 'lyrics',
+                        data: {
+                            name: match.trackName,
+                            synced: true,
+                            lines
+                        }
+                    };
+                }
             }
+            return { loadType: 'empty', data: {} };
         }
         if (match.plainLyrics) {
             const lines = this.parsePlainLyrics(match.plainLyrics);
@@ -327,6 +328,24 @@ export default class LRCLIBLyrics {
                 };
             }
         }
+        if (match.syncedLyrics) {
+            const lines = this.parseLrc(match.syncedLyrics);
+            if (lines.length > 0) {
+                return {
+                    loadType: 'lyrics',
+                    data: {
+                        name: match.trackName,
+                        synced: false,
+                        lines: lines.map((line) => ({
+                            ...line,
+                            time: 0,
+                            duration: 0,
+                            words: []
+                        }))
+                    }
+                };
+            }
+        }
         return { loadType: 'empty', data: {} };
     }
     /**
@@ -337,9 +356,11 @@ export default class LRCLIBLyrics {
      * either synced or plain lyrics into the manager's unified format.
      *
      * @param trackInfo - Minimal decoded track metadata from the player.
+     * @param _language - Optional target language.
+     * @param format - Desired lyrics format (synced or plain).
      * @returns Lyrics payload, empty result, or structured error response.
      */
-    async getLyrics(trackInfo) {
+    async getLyrics(trackInfo, _language, format = 'plain') {
         const parsedTrack = parseTrackQuery(trackInfo.title);
         const sanitizedAuthor = cleanMetadata(trackInfo.author, false);
         const artist = parsedTrack.artist ?? sanitizedAuthor;
@@ -347,7 +368,6 @@ export default class LRCLIBLyrics {
             ? parsedTrack.title
             : cleanMetadata(trackInfo.title, true);
         const query = `${title} ${artist}`.trim();
-        logger('debug', 'Lyrics', `Searching LRCLIB for: ${query}`);
         try {
             const proxy = this.getProxy();
             const headers = {
@@ -358,18 +378,20 @@ export default class LRCLIBLyrics {
                 'sec-fetch-mode': 'cors',
                 'sec-fetch-site': 'same-origin'
             };
-            const request = async (url, referer = 'https://lrclib.net/') => makeRequest(url, {
+            const request = async (url) => makeRequest(url, {
                 method: 'GET',
-                headers: { ...headers, Referer: referer },
+                headers: { ...headers, Referer: 'https://lrclib.net/' },
                 proxy,
                 network: proxy ? { proxy } : undefined
             });
             let response;
-            const id = trackInfo.uri?.match(/lrclib\.net\/(?:tracks\/|api\/get\/)(\d+)/i)?.[1];
-            if (id) {
-                response = await request(`https://lrclib.net/api/get/${id}`, `https://lrclib.net/tracks/${id}`);
+            const id = typeof trackInfo.identifier === 'string'
+                ? trackInfo.identifier
+                : undefined;
+            if (id && /^\d+$/.test(id)) {
+                response = await request(`https://lrclib.net/api/get/${id}`);
             }
-            else {
+            if (!response || response.statusCode !== 200 || response.error) {
                 const params = new URLSearchParams({
                     track_name: title,
                     artist_name: artist
@@ -387,14 +409,14 @@ export default class LRCLIBLyrics {
                     : response.body;
                 const direct = parseSearchResults([directBody])[0];
                 if (direct) {
-                    const directResult = this.buildLyricsResult(direct);
+                    const directResult = this.buildLyricsResult(direct, format);
                     if (directResult.loadType === 'lyrics')
                         return directResult;
                 }
             }
             const searchResponse = await makeRequest(`https://lrclib.net/api/search?q=${encodeURIComponent(query)}`, {
                 method: 'GET',
-                headers,
+                headers: { ...headers, Referer: 'https://lrclib.net/' },
                 proxy,
                 network: proxy ? { proxy } : undefined
             });
@@ -413,7 +435,7 @@ export default class LRCLIBLyrics {
             if (!bestMatch) {
                 return { loadType: 'empty', data: {} };
             }
-            return this.buildLyricsResult(bestMatch);
+            return this.buildLyricsResult(bestMatch, format);
         }
         catch (error) {
             const message = getErrorMessage(error instanceof Error ? error : String(error));

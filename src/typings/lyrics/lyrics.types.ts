@@ -1,3 +1,5 @@
+export type LyricsFormat = 'synced' | 'plain'
+
 export interface LyricsLine {
   text: string
   time: number

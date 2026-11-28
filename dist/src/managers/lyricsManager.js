@@ -31,17 +31,6 @@ const isLyricsSourceEnabled = (lyricsConfig, sourceName) => {
     const enabled = sourceConfig.enabled;
     return enabled === true;
 };
-const getLyricsQualityTier = (result) => {
-    if (result.loadType !== 'lyrics')
-        return 0;
-    const lines = result.data.lines ?? [];
-    if (lines.some((line) => Array.isArray(line.words) && line.words.length > 0)) {
-        return 3;
-    }
-    if (result.data.synced)
-        return 2;
-    return 1;
-};
 const enrichTemporalMetadata = (data, trackLengthMs) => {
     const lines = data.lines;
     if (!lines || lines.length === 0)
@@ -80,6 +69,10 @@ const toPlainLyrics = (data) => {
         })
     };
 };
+/**
+ * Manages lyrics provider discovery, loading, and fallback lookups.
+ * @public
+ */
 export default class LyricsManager {
     nodelink;
     lyricsSources;
@@ -91,34 +84,32 @@ export default class LyricsManager {
         const __filename = fileURLToPath(import.meta.url);
         const __dirname = path.dirname(__filename);
         const lyricsDir = path.join(__dirname, '../lyrics');
-        this.lyricsSources.clear();
         try {
             await fs.access(lyricsDir);
-            const files = await fs.readdir(lyricsDir);
-            const jsFiles = files.filter((f) => f.endsWith('.js') || f.endsWith('.ts'));
-            const toLoad = jsFiles.filter((f) => {
-                const name = path.basename(f, path.extname(f));
-                return isLyricsSourceEnabled(this.nodelink.options?.lyrics, name);
+            const files = await fs.readdir(lyricsDir, { withFileTypes: true });
+            const jsFiles = files
+                .filter((file) => file.isFile() && /\.(js|ts)$/.test(file.name))
+                .map((file) => file.name);
+            const toLoad = jsFiles.filter((file) => {
+                const name = path.basename(file, path.extname(file));
+                return isLyricsSourceEnabled(this.nodelink.options.lyrics, name);
             });
-            await Promise.all(toLoad.map(async (file) => {
+            for (const file of toLoad) {
                 const name = path.basename(file, path.extname(file));
                 const filePath = path.join(lyricsDir, file);
-                const fileUrl = new URL(`file://${filePath.replace(/\\/g, '/')}`);
-                const importedModule = (await import(__rewriteRelativeImportExtension(fileUrl.href)));
+                const fileUrl = `${filePath}?t=${Date.now()}`;
+                const importedModule = (await import(__rewriteRelativeImportExtension(fileUrl)));
                 const Mod = importedModule.default;
-                if (typeof Mod !== 'function') {
+                if (!Mod) {
                     logger('warn', 'Lyrics', `Invalid lyrics source module export for: ${name}`);
-                    return;
+                    continue;
                 }
                 const instance = new Mod(this.nodelink);
-                if (await instance.setup()) {
+                if (instance.setup && (await instance.setup())) {
                     this.lyricsSources.set(name, instance);
                     logger('info', 'Lyrics', `Loaded lyrics source: ${name}`);
                 }
-                else {
-                    logger('error', 'Lyrics', `Failed setup for lyrics source: ${name}; source not available.`);
-                }
-            }));
+            }
         }
         catch {
             logger('info', 'Lyrics', `Lyrics directory not found, creating at: ${lyricsDir}`);
@@ -126,9 +117,9 @@ export default class LyricsManager {
         }
     }
     /* INFO: A provider that throws must not abort the search, so a throw becomes an error result like any other failure */
-    async _fetchFrom(source, name, trackInfo, language) {
+    async _fetchFrom(source, name, trackInfo, language, format = 'plain') {
         try {
-            return await source.getLyrics(trackInfo, language);
+            return await source.getLyrics(trackInfo, language, format);
         }
         catch (e) {
             const message = getErrorMessage(e);
@@ -136,7 +127,7 @@ export default class LyricsManager {
             return { loadType: 'error', data: { message, severity: 'fault' } };
         }
     }
-    async loadLyrics(decodedTrack, language, skipTrackSource = false, requestedSource, type = 'lyrics', format) {
+    async loadLyrics(decodedTrack, language, skipTrackSource = false, requestedSource, type = 'lyrics', format = 'plain') {
         if (!decodedTrack?.info?.sourceName || !decodedTrack.info?.uri) {
             logger('warn', 'Lyrics', 'Invalid track object provided to loadLyrics', decodedTrack);
             return {
@@ -176,15 +167,17 @@ export default class LyricsManager {
                 };
             }
             logger('debug', 'Lyrics', `Loading lyrics from ${requestedName} for ${trackInfo?.title || 'Unknown Title'}.`);
-            const requestedLyrics = await requestedLyricsSource.getLyrics(trackInfo, language);
+            const requestedLyrics = await requestedLyricsSource.getLyrics(trackInfo, language, format);
             if (requestedLyrics?.loadType === 'lyrics') {
                 requestedLyrics.data.provider = requestedName;
+                requestedLyrics.data.kind = 'lyrics';
                 if (format === 'synced') {
                     if (!requestedLyrics.data.synced) {
                         return { loadType: 'empty', data: {} };
                     }
+                    enrichTemporalMetadata(requestedLyrics.data, trackInfo.length);
                 }
-                else if (format === 'plain') {
+                else {
                     requestedLyrics.data = toPlainLyrics(requestedLyrics.data);
                 }
             }
@@ -199,7 +192,7 @@ export default class LyricsManager {
             if (!lyricsSource || skipTrackSource) {
                 return { loadType: 'empty', data: {} };
             }
-            const captions = await this._fetchFrom(lyricsSource, sourceName, trackInfo, language);
+            const captions = await this._fetchFrom(lyricsSource, sourceName, trackInfo, language, format);
             if (captions?.loadType === 'lyrics') {
                 captions.data.provider = sourceName;
                 captions.data.kind = 'captions';
@@ -214,120 +207,81 @@ export default class LyricsManager {
         }
         let youtubeCaptions = null;
         let lastError = null;
-        let sawEmpty = false;
-        if (lyricsSource && !skipTrackSource) {
-            if (isYouTube) {
-                try {
-                    const result = await lyricsSource.getLyrics(trackInfo, language);
-                    if (result && result.loadType === 'lyrics') {
-                        youtubeCaptions = result;
-                    }
-                }
-                catch (e) {
-                    logger('warn', 'Lyrics', `Failed to fetch YouTube captions for alignment: ${getErrorMessage(e)}`);
+        if (isYouTube && lyricsSource && !skipTrackSource) {
+            try {
+                const result = await lyricsSource.getLyrics(trackInfo, language, format);
+                if (result && result.loadType === 'lyrics') {
+                    youtubeCaptions = result;
                 }
             }
-            else {
-                const lyrics = await this._fetchFrom(lyricsSource, sourceName, trackInfo, language);
-                if (lyrics?.loadType === 'lyrics') {
-                    if (format === 'synced' && !lyrics.data.synced) {
-                        sawEmpty = true;
-                    }
-                    else {
-                        lyrics.data.provider = sourceName;
-                        lyrics.data.kind = 'lyrics';
-                        if (format === 'plain') {
-                            lyrics.data = toPlainLyrics(lyrics.data);
-                        }
-                        else {
-                            enrichTemporalMetadata(lyrics.data, trackInfo.length);
-                        }
-                        return lyrics;
-                    }
-                }
-                if (lyrics?.loadType === 'error') {
-                    lastError = lyrics;
-                }
-                else {
-                    sawEmpty = true;
-                }
+            catch (e) {
+                logger('warn', 'Lyrics', `Failed to fetch YouTube captions for alignment: ${getErrorMessage(e)}`);
             }
         }
         const sources = new Set([
             ...(this.nodelink.options.lyrics?.preferredSources ?? []),
             ...this.lyricsSources.keys()
         ]);
-        let bestCandidate = null;
         for (const name of sources) {
             const source = this.lyricsSources.get(name);
-            if (!source || name === sourceName)
+            if (!source)
                 continue;
+            if (isYouTube && name === 'youtube') {
+                if (youtubeCaptions && youtubeCaptions.loadType === 'lyrics') {
+                    if (format === 'synced' && !youtubeCaptions.data.synced) {
+                        continue;
+                    }
+                    youtubeCaptions.data.provider = name;
+                    youtubeCaptions.data.kind = 'captions';
+                    if (format === 'plain') {
+                        youtubeCaptions.data = toPlainLyrics(youtubeCaptions.data);
+                    }
+                    else {
+                        enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length);
+                    }
+                    return youtubeCaptions;
+                }
+                continue;
+            }
             logger('debug', 'Lyrics', `Trying lyrics source ${name} for ${trackInfo?.title || 'Unknown Title'}.`);
-            const lyrics = await this._fetchFrom(source, name, trackInfo, language);
+            const lyrics = await this._fetchFrom(source, name, trackInfo, language, format);
             if (lyrics?.loadType === 'error') {
                 lastError = lyrics;
                 continue;
             }
             if (lyrics?.loadType === 'lyrics') {
-                if (format === 'synced' && !lyrics.data.synced) {
-                    continue;
+                if (format === 'synced') {
+                    if (!lyrics.data.synced) {
+                        // Not synced, lempar ke provider selanjutnya
+                        continue;
+                    }
+                    if (isYouTube &&
+                        youtubeCaptions?.loadType === 'lyrics' &&
+                        Array.isArray(lyrics.data.lines) &&
+                        Array.isArray(youtubeCaptions.data.lines)) {
+                        try {
+                            logger('debug', 'Lyrics', `Aligning ${name} lyrics with YouTube timing...`);
+                            const alignedLines = alignLyrics(lyrics.data
+                                .lines, youtubeCaptions.data);
+                            lyrics.data.lines = alignedLines;
+                        }
+                        catch (alignErr) {
+                            logger('warn', 'Lyrics', `Failed to align lyrics: ${getErrorMessage(alignErr)}`);
+                        }
+                    }
+                    lyrics.data.provider = name;
+                    lyrics.data.kind = 'lyrics';
+                    enrichTemporalMetadata(lyrics.data, trackInfo.length);
+                    return lyrics;
                 }
-                const tier = getLyricsQualityTier(lyrics);
-                if (!bestCandidate || tier > bestCandidate.tier) {
-                    bestCandidate = { result: lyrics, name, tier };
-                }
-                if (tier === 3) {
-                    break;
-                }
-                continue;
-            }
-            sawEmpty = true;
-        }
-        if (bestCandidate) {
-            const { result: lyrics, name } = bestCandidate;
-            if (isYouTube &&
-                youtubeCaptions?.loadType === 'lyrics' &&
-                lyrics.data.synced &&
-                Array.isArray(lyrics.data.lines) &&
-                Array.isArray(youtubeCaptions.data.lines) &&
-                format !== 'plain') {
-                try {
-                    logger('debug', 'Lyrics', `Aligning ${name} lyrics with YouTube timing...`);
-                    const alignedLines = alignLyrics(lyrics.data.lines, youtubeCaptions.data);
-                    lyrics.data.lines = alignedLines;
-                }
-                catch (alignErr) {
-                    logger('warn', 'Lyrics', `Failed to align lyrics: ${getErrorMessage(alignErr)}`);
-                }
-            }
-            lyrics.data.provider = name;
-            lyrics.data.kind = 'lyrics';
-            if (format === 'plain') {
+                // format === 'plain' (default)
+                lyrics.data.provider = name;
+                lyrics.data.kind = 'lyrics';
                 lyrics.data = toPlainLyrics(lyrics.data);
-            }
-            else {
-                enrichTemporalMetadata(lyrics.data, trackInfo.length);
-            }
-            return lyrics;
-        }
-        if (isYouTube && youtubeCaptions?.loadType === 'lyrics') {
-            if (format === 'synced' && !youtubeCaptions.data.synced) {
-                // Skip unsynced captions when synced is requested
-            }
-            else {
-                youtubeCaptions.data.provider = sourceName;
-                youtubeCaptions.data.kind = 'captions';
-                if (format === 'plain') {
-                    youtubeCaptions.data = toPlainLyrics(youtubeCaptions.data);
-                }
-                else {
-                    enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length);
-                }
-                return youtubeCaptions;
+                return lyrics;
             }
         }
-        /* INFO: Only report a failure when every provider that answered failed; otherwise the track simply has no lyrics */
-        if (lastError && !sawEmpty) {
+        if (lastError) {
             return lastError;
         }
         logger('debug', 'Lyrics', `No lyrics found for ${trackInfo?.title || 'Unknown Track'}`);

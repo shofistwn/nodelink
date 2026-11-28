@@ -749,7 +749,11 @@ export interface LyricsManager {
   /** Load lyrics for track */
   loadLyrics: (
     track: { info: TrackInfo | TrackInfoExtended },
-    language?: string
+    language?: string,
+    skipTrackSource?: boolean,
+    requestedSource?: string,
+    type?: 'lyrics' | 'onlyCaptions',
+    format?: 'synced' | 'plain'
   ) => Promise<unknown>
   /** Load lyrics sources */
   loadFolder: () => Promise<void>
