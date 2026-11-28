@@ -39,12 +39,26 @@ function getLanguageFromQuery(parsedUrl) {
     return language ? language : undefined;
 }
 /**
+ * Reads the optional `format` query string parameter.
+ *
+ * @param parsedUrl - Parsed request URL.
+ * @returns Normalized lyrics format (`synced` or `plain`), or `undefined` when absent.
+ */
+export function getFormatFromQuery(parsedUrl) {
+    const rawFormat = parsedUrl.searchParams.get('format')?.trim().toLowerCase();
+    if (rawFormat === 'synced' || rawFormat === 'sync')
+        return 'synced';
+    if (rawFormat === 'plain')
+        return 'plain';
+    return undefined;
+}
+/**
  * Reads the optional `type` query string parameter.
  *
  * @param parsedUrl - Parsed request URL.
  * @returns Normalized lyrics request type (`onlyCaptions` or `lyrics`), or `undefined` when absent.
  */
-function getTypeFromQuery(parsedUrl) {
+export function getTypeFromQuery(parsedUrl) {
     const raw = parsedUrl.searchParams.get('type')?.trim().toLowerCase();
     if (raw === 'onlycaptions' || raw === 'captions')
         return 'onlyCaptions';
@@ -88,6 +102,7 @@ async function handler(nodelink, req, res, sendResponse, parsedUrl) {
     const language = getLanguageFromQuery(parsedUrl);
     const source = getSourceFromQuery(parsedUrl);
     const type = getTypeFromQuery(parsedUrl);
+    const format = getFormatFromQuery(parsedUrl);
     if (!encodedTrack) {
         logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE);
         sendErrorResponse(req, res, 400, 'Bad Request', MISSING_ENCODED_TRACK_MESSAGE, parsedUrl.pathname);
@@ -95,13 +110,14 @@ async function handler(nodelink, req, res, sendResponse, parsedUrl) {
     }
     try {
         const decodedTrack = decodeTrack(encodedTrack);
-        logger('debug', 'Lyrics', `Request to load lyrics for: ${decodedTrack.info.title}${language ? ` (Lang: ${language})` : ''}${source ? ` (Source: ${source})` : ''}`);
+        logger('debug', 'Lyrics', `Request to load lyrics for: ${decodedTrack.info.title}${language ? ` (Lang: ${language})` : ''}${source ? ` (Source: ${source})` : ''}${type ? ` (Type: ${type})` : ''}${format ? ` (Format: ${format})` : ''}`);
         if (runtime.sourceWorkerManager) {
             const delegated = runtime.sourceWorkerManager.delegate(req, res, 'loadLyrics', {
                 decodedTrackInfo: decodedTrack.info,
                 language,
                 source,
-                type
+                type,
+                format
             });
             if (delegated) {
                 return;
@@ -114,11 +130,12 @@ async function handler(nodelink, req, res, sendResponse, parsedUrl) {
                 decodedTrackInfo: decodedTrack.info,
                 language,
                 source,
-                type
+                type,
+                format
             });
         }
         else {
-            lyricsData = await runtime.lyrics.loadLyrics(decodedTrack, language, undefined, source, type);
+            lyricsData = await runtime.lyrics.loadLyrics(decodedTrack, language, undefined, source, type, format);
         }
         sendResponse(req, res, lyricsData, 200);
     }

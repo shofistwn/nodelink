@@ -2431,12 +2431,13 @@ async function processQueue(queueKey: string): Promise<void> {
       }
 
       case 'loadLyrics': {
-        const { decodedTrackInfo, language, source, type } = (payload ??
+        const { decodedTrackInfo, language, source, type, format } = (payload ??
           {}) as {
           decodedTrackInfo: TrackInfo
           language?: string
           source?: string
           type?: 'lyrics' | 'onlyCaptions'
+          format?: 'synced' | 'plain'
         }
         const trackInfo: TrackInfoExtended = {
           ...decodedTrackInfo,
@@ -2450,7 +2451,8 @@ async function processQueue(queueKey: string): Promise<void> {
           language,
           undefined,
           source,
-          type
+          type,
+          format
         )
         break
       }

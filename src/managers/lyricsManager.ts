@@ -45,6 +45,12 @@ export interface TrackInfoLike {
 export type LyricsRequestType = 'lyrics' | 'onlyCaptions'
 
 /**
+ * Lyrics presentation format requested by callers.
+ * @public
+ */
+export type LyricsFormat = 'synced' | 'plain'
+
+/**
  * Unified line structure used by lyrics payloads.
  * @public
  */
@@ -222,6 +228,26 @@ const enrichTemporalMetadata = (
   }
 }
 
+const toPlainLyrics = (data: LyricsData): LyricsData => {
+  return {
+    ...data,
+    synced: false,
+    introEndMs: undefined,
+    outroStartMs: undefined,
+    lines: data.lines?.map((line) => {
+      const { text, section, kind, isBackground } = line
+      return {
+        text,
+        time: 0,
+        duration: 0,
+        ...(section ? { section } : {}),
+        ...(kind ? { kind } : {}),
+        ...(isBackground !== undefined ? { isBackground } : {})
+      }
+    })
+  }
+}
+
 export default class LyricsManager {
   nodelink: LyricsManagerContext
   lyricsSources: Map<string, LyricsSourceInstance>
@@ -312,7 +338,8 @@ export default class LyricsManager {
     language?: string,
     skipTrackSource = false,
     requestedSource?: string,
-    type: LyricsRequestType = 'lyrics'
+    type: LyricsRequestType = 'lyrics',
+    format?: LyricsFormat
   ): Promise<LyricsLoadResult> {
     if (!decodedTrack?.info?.sourceName || !decodedTrack.info?.uri) {
       logger(
@@ -394,6 +421,13 @@ export default class LyricsManager {
       )
       if (requestedLyrics?.loadType === 'lyrics') {
         requestedLyrics.data.provider = requestedName
+        if (format === 'synced') {
+          if (!requestedLyrics.data.synced) {
+            return { loadType: 'empty', data: {} }
+          }
+        } else if (format === 'plain') {
+          requestedLyrics.data = toPlainLyrics(requestedLyrics.data)
+        }
       }
       return requestedLyrics
     }
@@ -417,7 +451,11 @@ export default class LyricsManager {
       if (captions?.loadType === 'lyrics') {
         captions.data.provider = sourceName
         captions.data.kind = 'captions'
-        enrichTemporalMetadata(captions.data, trackInfo.length)
+        if (format === 'plain') {
+          captions.data = toPlainLyrics(captions.data)
+        } else {
+          enrichTemporalMetadata(captions.data, trackInfo.length)
+        }
       }
       return captions
     }
@@ -448,10 +486,18 @@ export default class LyricsManager {
           language
         )
         if (lyrics?.loadType === 'lyrics') {
-          lyrics.data.provider = sourceName
-          lyrics.data.kind = 'lyrics'
-          enrichTemporalMetadata(lyrics.data, trackInfo.length)
-          return lyrics
+          if (format === 'synced' && !lyrics.data.synced) {
+            sawEmpty = true
+          } else {
+            lyrics.data.provider = sourceName
+            lyrics.data.kind = 'lyrics'
+            if (format === 'plain') {
+              lyrics.data = toPlainLyrics(lyrics.data)
+            } else {
+              enrichTemporalMetadata(lyrics.data, trackInfo.length)
+            }
+            return lyrics
+          }
         }
 
         if (lyrics?.loadType === 'error') {
@@ -490,6 +536,10 @@ export default class LyricsManager {
       }
 
       if (lyrics?.loadType === 'lyrics') {
+        if (format === 'synced' && !lyrics.data.synced) {
+          continue
+        }
+
         const tier = getLyricsQualityTier(lyrics)
         if (!bestCandidate || tier > bestCandidate.tier) {
           bestCandidate = { result: lyrics, name, tier }
@@ -510,7 +560,8 @@ export default class LyricsManager {
         youtubeCaptions?.loadType === 'lyrics' &&
         lyrics.data.synced &&
         Array.isArray(lyrics.data.lines) &&
-        Array.isArray(youtubeCaptions.data.lines)
+        Array.isArray(youtubeCaptions.data.lines) &&
+        format !== 'plain'
       ) {
         try {
           logger(
@@ -534,15 +585,27 @@ export default class LyricsManager {
 
       lyrics.data.provider = name
       lyrics.data.kind = 'lyrics'
-      enrichTemporalMetadata(lyrics.data, trackInfo.length)
+      if (format === 'plain') {
+        lyrics.data = toPlainLyrics(lyrics.data)
+      } else {
+        enrichTemporalMetadata(lyrics.data, trackInfo.length)
+      }
       return lyrics
     }
 
     if (isYouTube && youtubeCaptions?.loadType === 'lyrics') {
-      youtubeCaptions.data.provider = sourceName
-      youtubeCaptions.data.kind = 'captions'
-      enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length)
-      return youtubeCaptions
+      if (format === 'synced' && !youtubeCaptions.data.synced) {
+        // Skip unsynced captions when synced is requested
+      } else {
+        youtubeCaptions.data.provider = sourceName
+        youtubeCaptions.data.kind = 'captions'
+        if (format === 'plain') {
+          youtubeCaptions.data = toPlainLyrics(youtubeCaptions.data)
+        } else {
+          enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length)
+        }
+        return youtubeCaptions
+      }
     }
 
     /* INFO: Only report a failure when every provider that answered failed; otherwise the track simply has no lyrics */

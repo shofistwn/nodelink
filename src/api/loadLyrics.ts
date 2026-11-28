@@ -1,4 +1,4 @@
-import type { LyricsRequestType } from '../managers/lyricsManager.ts'
+import type { LyricsFormat, LyricsRequestType } from '../managers/lyricsManager.ts'
 import type {
   ApiNodelinkServer,
   ApiRequest,
@@ -42,6 +42,7 @@ interface LyricsSourceWorkerManager {
       language?: string
       source?: string
       type?: LyricsRequestType
+      format?: LyricsFormat
     }
   ) => boolean
 }
@@ -78,6 +79,7 @@ interface LyricsWorkerManager {
       language?: string
       source?: string
       type?: LyricsRequestType
+      format?: LyricsFormat
     }
   ) => Promise<LyricsResponseValue>
 }
@@ -98,7 +100,8 @@ interface LyricsManagerRuntime {
     language?: string,
     skipTrackSource?: boolean,
     requestedSource?: string,
-    type?: LyricsRequestType
+    type?: LyricsRequestType,
+    format?: LyricsFormat
   ) => Promise<LyricsResponseValue>
 }
 
@@ -167,12 +170,25 @@ function getLanguageFromQuery(parsedUrl: URL): string | undefined {
 }
 
 /**
+ * Reads the optional `format` query string parameter.
+ *
+ * @param parsedUrl - Parsed request URL.
+ * @returns Normalized lyrics format (`synced` or `plain`), or `undefined` when absent.
+ */
+export function getFormatFromQuery(parsedUrl: URL): LyricsFormat | undefined {
+  const rawFormat = parsedUrl.searchParams.get('format')?.trim().toLowerCase()
+  if (rawFormat === 'synced' || rawFormat === 'sync') return 'synced'
+  if (rawFormat === 'plain') return 'plain'
+  return undefined
+}
+
+/**
  * Reads the optional `type` query string parameter.
  *
  * @param parsedUrl - Parsed request URL.
  * @returns Normalized lyrics request type (`onlyCaptions` or `lyrics`), or `undefined` when absent.
  */
-function getTypeFromQuery(parsedUrl: URL): LyricsRequestType | undefined {
+export function getTypeFromQuery(parsedUrl: URL): LyricsRequestType | undefined {
   const raw = parsedUrl.searchParams.get('type')?.trim().toLowerCase()
   if (raw === 'onlycaptions' || raw === 'captions') return 'onlyCaptions'
   if (raw === 'lyrics') return 'lyrics'
@@ -237,6 +253,7 @@ async function handler(
   const language = getLanguageFromQuery(parsedUrl)
   const source = getSourceFromQuery(parsedUrl)
   const type = getTypeFromQuery(parsedUrl)
+  const format = getFormatFromQuery(parsedUrl)
 
   if (!encodedTrack) {
     logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE)
@@ -257,7 +274,7 @@ async function handler(
     logger(
       'debug',
       'Lyrics',
-      `Request to load lyrics for: ${decodedTrack.info.title}${language ? ` (Lang: ${language})` : ''}${source ? ` (Source: ${source})` : ''}`
+      `Request to load lyrics for: ${decodedTrack.info.title}${language ? ` (Lang: ${language})` : ''}${source ? ` (Source: ${source})` : ''}${type ? ` (Type: ${type})` : ''}${format ? ` (Format: ${format})` : ''}`
     )
 
     if (runtime.sourceWorkerManager) {
@@ -269,7 +286,8 @@ async function handler(
           decodedTrackInfo: decodedTrack.info,
           language,
           source,
-          type
+          type,
+          format
         }
       )
       if (delegated) {
@@ -284,7 +302,8 @@ async function handler(
         decodedTrackInfo: decodedTrack.info,
         language,
         source,
-        type
+        type,
+        format
       })
     } else {
       lyricsData = await runtime.lyrics.loadLyrics(
@@ -292,7 +311,8 @@ async function handler(
         language,
         undefined,
         source,
-        type
+        type,
+        format
       )
     }
 
