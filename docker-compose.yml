@@ -90,8 +90,8 @@ services:
       # NODELINK_FILTERS_ENABLED_TIMESCALE: "true"
 
       # --- Search Defaults ---
-      # NODELINK_DEFAULTSEARCHSOURCE: '["youtube", "soundcloud"]'
-      # NODELINK_UNIFIEDSEARCHSOURCES: '["youtube", "soundcloud"]'
+      # NODELINK_DEFAULTSEARCHSOURCE: '["spotify", "ytmusic", "youtube"]'
+      # NODELINK_UNIFIEDSEARCHSOURCES: '["spotify", "ytmusic", "youtube"]'
 
       # --- Sources Configuration ---
       # YouTube

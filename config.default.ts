@@ -313,8 +313,8 @@ export const config: NodelinkConfig = {
 
   search: {
     maxResults: 10,
-    defaultSource: ['youtube', 'soundcloud'],
-    unifiedSources: ['youtube', 'soundcloud'],
+    defaultSource: ['spotify', 'ytmusic', 'youtube'],
+    unifiedSources: ['spotify', 'ytmusic', 'youtube'],
     resolveExternalLinks: false,
     fetchChannelInfo: false
   },
