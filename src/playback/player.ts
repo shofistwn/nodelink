@@ -4112,7 +4112,10 @@ export class Player {
     )
 
     if (lyricsData && lyricsData.loadType === 'lyrics') {
-      const lines: LyricsLine[] = lyricsData.data.lines.map((line) => ({
+      const rawLines = Array.isArray(lyricsData.data?.lines)
+        ? lyricsData.data.lines
+        : []
+      const lines: LyricsLine[] = rawLines.map((line) => ({
         timestamp: line.time,
         duration: line.duration || 0,
         line: line.text,
@@ -4125,14 +4128,14 @@ export class Player {
         const next = lines[i + 1]
         if (!current || !next) continue
         if (current.duration === 0) {
-          current.duration = next.timestamp - current.timestamp
+          current.duration = Math.max(0, next.timestamp - current.timestamp)
         }
       }
 
       const payload: LyricsPayload = {
         sourceName: this.track.info.sourceName,
-        provider: lyricsData.data.provider,
-        text: lyricsData.data.lines.map((l) => l.text).join('\n'),
+        provider: lyricsData.data?.provider,
+        text: rawLines.map((l) => l.text).join('\n'),
         lines,
         plugin: {}
       }

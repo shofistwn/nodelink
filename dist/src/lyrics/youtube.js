@@ -122,20 +122,23 @@ export default class YouTubeLyrics {
         }
         const lines = lyrics.events
             .map((event) => {
-            const text = event.segs?.map((segment) => segment.utf8).join('') || '';
-            const words = event.segs?.map((segment) => ({
-                text: decodeCaptionText(segment.utf8),
+            const rawText = event.segs?.map((segment) => segment.utf8).join('') || '';
+            const text = decodeCaptionText(rawText).trim();
+            const words = event.segs
+                ?.map((segment) => ({
+                text: decodeCaptionText(segment.utf8).trim(),
                 timestamp: event.tStartMs + (segment.tOffsetMs || 0),
                 duration: 0
-            })) || [];
+            }))
+                .filter((word) => word.text.length > 0) || [];
             return {
-                text: decodeCaptionText(text),
+                text,
                 time: event.tStartMs,
                 duration: event.dDurationMs || 0,
                 words
             };
         })
-            .filter((line) => line.text.trim().length > 0);
+            .filter((line) => line.text.length > 0);
         return {
             loadType: 'lyrics',
             data: {

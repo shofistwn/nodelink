@@ -1,4 +1,18 @@
 import { logger, makeRequest } from '../utils.js';
+const CLEAN_PATTERNS = [
+    /\s*\([^)]*(?:official|lyrics?|video|audio|mv|visualizer|color\s*coded|hd|4k|prod\.)[^)]*\)/gi,
+    /\s*\[[^\]]*(?:official|lyrics?|video|audio|mv|visualizer|color\s*coded|hd|4k|prod\.)[^\]]*\]/gi,
+    /\s*-\s*Topic$/i,
+    /VEVO$/i
+];
+const cleanMetadata = (text) => {
+    let result = text.trim();
+    for (const pattern of CLEAN_PATTERNS) {
+        result = result.replace(pattern, '');
+    }
+    result = result.replace(/\s*[([]\s*(?:ft\.?|feat\.?|featuring)\s+[^)\]]+[)\]]/gi, '');
+    return result.replace(/\s+/g, ' ').trim();
+};
 export default class LrcRedLyrics {
     nodelink;
     proxyIndex = 0;
@@ -132,7 +146,9 @@ export default class LrcRedLyrics {
         try {
             let isrc = track.isrc?.trim();
             if (!isrc) {
-                const q = encodeURIComponent(`${track.author} ${track.title}`);
+                const cleanTitle = cleanMetadata(track.title);
+                const cleanAuthor = cleanMetadata(track.author);
+                const q = encodeURIComponent(`${cleanAuthor} ${cleanTitle}`.trim());
                 const search = await request(`https://lrc.red/search.json?q=${q}`);
                 if (search.error || search.statusCode !== 200) {
                     this._reportProxy(proxy, false, search.statusCode ?? 0);
@@ -147,8 +163,12 @@ export default class LrcRedLyrics {
                     .toLowerCase()
                     .replace(/[^\p{L}\p{N}]+/gu, ' ')
                     .trim();
-                const best = hits.find((hit) => norm(hit.title) === norm(track.title) &&
-                    norm(hit.artist) === norm(track.author)) ?? hits.find((hit) => norm(hit.title) === norm(track.title));
+                const normTitle = norm(cleanTitle);
+                const normAuthor = norm(cleanAuthor);
+                const best = hits.find((hit) => norm(hit.title) === normTitle &&
+                    norm(hit.artist) === normAuthor) ??
+                    hits.find((hit) => norm(hit.title) === normTitle ||
+                        norm(hit.title) === norm(track.title));
                 isrc = best?.isrc;
             }
             if (!isrc)

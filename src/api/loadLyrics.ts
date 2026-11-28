@@ -137,7 +137,8 @@ const MISSING_ENCODED_TRACK_MESSAGE =
  * @returns Encoded track token or `undefined` when absent.
  */
 function getEncodedTrackFromQuery(parsedUrl: URL): string | undefined {
-  return parsedUrl.searchParams.get('encodedTrack')?.trim() || undefined
+  const raw = parsedUrl.searchParams.get('encodedTrack')?.trim()
+  return raw ? raw.replace(/ /g, '+') : undefined
 }
 
 /**

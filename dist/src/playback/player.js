@@ -2806,7 +2806,10 @@ export class Player {
             return;
         const lyricsData = await lyricsManager.loadLyrics({ info: this.track.info }, undefined, this.skipTrackSource, undefined, 'lyrics');
         if (lyricsData && lyricsData.loadType === 'lyrics') {
-            const lines = lyricsData.data.lines.map((line) => ({
+            const rawLines = Array.isArray(lyricsData.data?.lines)
+                ? lyricsData.data.lines
+                : [];
+            const lines = rawLines.map((line) => ({
                 timestamp: line.time,
                 duration: line.duration || 0,
                 line: line.text,
@@ -2819,13 +2822,13 @@ export class Player {
                 if (!current || !next)
                     continue;
                 if (current.duration === 0) {
-                    current.duration = next.timestamp - current.timestamp;
+                    current.duration = Math.max(0, next.timestamp - current.timestamp);
                 }
             }
             const payload = {
                 sourceName: this.track.info.sourceName,
-                provider: lyricsData.data.provider,
-                text: lyricsData.data.lines.map((l) => l.text).join('\n'),
+                provider: lyricsData.data?.provider,
+                text: rawLines.map((l) => l.text).join('\n'),
                 lines,
                 plugin: {}
             };

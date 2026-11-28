@@ -364,10 +364,16 @@ export default class LRCLIBLyrics {
                 network: proxy ? { proxy } : undefined
             });
             let response;
-            const id = typeof trackInfo.identifier === 'string'
-                ? trackInfo.identifier
+            const isLrclibTrack = trackInfo.sourceName === 'lrclib' ||
+                (typeof trackInfo.uri === 'string' &&
+                    /lrclib\.net\/(?:tracks\/|api\/get\/)(\d+)/i.test(trackInfo.uri));
+            const id = isLrclibTrack
+                ? (typeof trackInfo.identifier === 'string' &&
+                    /^\d+$/.test(trackInfo.identifier)
+                    ? trackInfo.identifier
+                    : trackInfo.uri?.match(/lrclib\.net\/(?:tracks\/|api\/get\/)(\d+)/i)?.[1])
                 : undefined;
-            if (id && /^\d+$/.test(id)) {
+            if (id) {
                 response = await request(`https://lrclib.net/api/get/${id}`);
             }
             if (!response || response.statusCode !== 200 || response.error) {
