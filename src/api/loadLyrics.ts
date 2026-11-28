@@ -111,17 +111,17 @@ interface LoadLyricsRuntime extends ApiNodelinkServer {
   /**
    * Optional source worker manager used for request delegation.
    */
-  sourceWorkerManager: LyricsSourceWorkerManager | null
+  sourceWorkerManager?: LyricsSourceWorkerManager | null
 
   /**
    * Optional playback worker manager used in cluster mode.
    */
-  workerManager: LyricsWorkerManager | null
+  workerManager?: LyricsWorkerManager | null
 
   /**
    * Core lyrics manager instance.
    */
-  lyrics: LyricsManagerRuntime
+  lyrics?: LyricsManagerRuntime | null
 }
 
 /**
@@ -183,12 +183,24 @@ export function getTypeFromQuery(
  * @returns Runtime compatible with the lyrics endpoint, or `null` when the
  * required manager fields are unavailable.
  */
-function getLoadLyricsRuntime(
+export function getLoadLyricsRuntime(
   nodelink: ApiNodelinkServer
 ): LoadLyricsRuntime | null {
   const runtime = nodelink as ApiNodelinkServer & Partial<LoadLyricsRuntime>
 
-  if (!runtime.lyrics || typeof runtime.lyrics.loadLyrics !== 'function') {
+  const hasSourceWorker = Boolean(
+    runtime.sourceWorkerManager &&
+      typeof runtime.sourceWorkerManager.delegate === 'function'
+  )
+  const hasWorkerManager = Boolean(
+    runtime.workerManager &&
+      typeof runtime.workerManager.execute === 'function'
+  )
+  const hasLyrics = Boolean(
+    runtime.lyrics && typeof runtime.lyrics.loadLyrics === 'function'
+  )
+
+  if (!hasSourceWorker && !hasWorkerManager && !hasLyrics) {
     return null
   }
 
@@ -279,7 +291,7 @@ async function handler(
         source,
         type
       })
-    } else {
+    } else if (runtime.lyrics) {
       lyricsData = await runtime.lyrics.loadLyrics(
         decodedTrack,
         language,
@@ -287,6 +299,17 @@ async function handler(
         source,
         type
       )
+    } else {
+      sendErrorResponse(
+        req,
+        res,
+        500,
+        'Internal Server Error',
+        'Lyrics runtime is not available.',
+        parsedUrl.pathname,
+        true
+      )
+      return
     }
 
     sendResponse(req, res, lyricsData, 200)

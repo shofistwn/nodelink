@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getTypeFromQuery } from '../api/loadLyrics.js';
+import { getLoadLyricsRuntime, getTypeFromQuery } from '../api/loadLyrics.js';
 import LyricsManager from './lyricsManager.js';
 const createMockContext = (trackSource = 'spotify') => ({
     options: {
@@ -227,5 +227,39 @@ test('loadLyrics - getTypeFromQuery parameter parsing', async (t) => {
         assert.equal(getTypeFromQuery(new URL('http://localhost/loadlyrics?format=plain')), undefined);
         assert.equal(getTypeFromQuery(new URL('http://localhost/loadlyrics?type=synced')), undefined);
         assert.equal(getTypeFromQuery(new URL('http://localhost/loadlyrics?type=plain')), undefined);
+    });
+});
+test('loadLyrics - getLoadLyricsRuntime contract validation', async (t) => {
+    await t.test('accepts cluster primary runtime with sourceWorkerManager only', () => {
+        const runtime = getLoadLyricsRuntime({
+            sourceWorkerManager: { delegate: () => true },
+            workerManager: null,
+            lyrics: null
+        });
+        assert.ok(runtime !== null);
+    });
+    await t.test('accepts cluster worker runtime with workerManager only', () => {
+        const runtime = getLoadLyricsRuntime({
+            sourceWorkerManager: null,
+            workerManager: { execute: async () => ({}) },
+            lyrics: null
+        });
+        assert.ok(runtime !== null);
+    });
+    await t.test('accepts standalone runtime with lyrics manager only', () => {
+        const runtime = getLoadLyricsRuntime({
+            sourceWorkerManager: null,
+            workerManager: null,
+            lyrics: { loadLyrics: async () => ({}) }
+        });
+        assert.ok(runtime !== null);
+    });
+    await t.test('rejects runtime when all lyrics execution mechanisms are missing', () => {
+        const runtime = getLoadLyricsRuntime({
+            sourceWorkerManager: null,
+            workerManager: null,
+            lyrics: null
+        });
+        assert.equal(runtime, null);
     });
 });

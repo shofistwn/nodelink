@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getTypeFromQuery } from '../api/loadLyrics.ts'
+import { getLoadLyricsRuntime, getTypeFromQuery } from '../api/loadLyrics.ts'
 import type {
   LyricsLoadResult,
   LyricsManagerContext,
@@ -350,5 +350,43 @@ test('loadLyrics - getTypeFromQuery parameter parsing', async (t) => {
       getTypeFromQuery(new URL('http://localhost/loadlyrics?type=plain')),
       undefined
     )
+  })
+})
+
+test('loadLyrics - getLoadLyricsRuntime contract validation', async (t) => {
+  await t.test('accepts cluster primary runtime with sourceWorkerManager only', () => {
+    const runtime = getLoadLyricsRuntime({
+      sourceWorkerManager: { delegate: () => true },
+      workerManager: null,
+      lyrics: null
+    } as any)
+    assert.ok(runtime !== null)
+  })
+
+  await t.test('accepts cluster worker runtime with workerManager only', () => {
+    const runtime = getLoadLyricsRuntime({
+      sourceWorkerManager: null,
+      workerManager: { execute: async () => ({}) },
+      lyrics: null
+    } as any)
+    assert.ok(runtime !== null)
+  })
+
+  await t.test('accepts standalone runtime with lyrics manager only', () => {
+    const runtime = getLoadLyricsRuntime({
+      sourceWorkerManager: null,
+      workerManager: null,
+      lyrics: { loadLyrics: async () => ({}) }
+    } as any)
+    assert.ok(runtime !== null)
+  })
+
+  await t.test('rejects runtime when all lyrics execution mechanisms are missing', () => {
+    const runtime = getLoadLyricsRuntime({
+      sourceWorkerManager: null,
+      workerManager: null,
+      lyrics: null
+    } as any)
+    assert.equal(runtime, null)
   })
 })
