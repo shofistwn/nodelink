@@ -268,6 +268,16 @@ export default class LyricsManager {
     }
   }
 
+  private _getSource(name: string): LyricsSourceInstance | undefined {
+    const direct = this.lyricsSources.get(name)
+    if (direct) return direct
+    const lower = name.toLowerCase()
+    for (const [key, value] of this.lyricsSources) {
+      if (key.toLowerCase() === lower) return value
+    }
+    return undefined
+  }
+
   /* INFO: A provider that throws must not abort the search, so a throw becomes an error result like any other failure */
   private async _fetchFrom(
     source: LyricsSourceInstance,
@@ -343,8 +353,8 @@ export default class LyricsManager {
         : decodedTrack.info
 
     if (requestedSource?.trim()) {
-      const requestedName = requestedSource.trim().toLowerCase()
-      const requestedLyricsSource = this.lyricsSources.get(requestedName)
+      const requestedName = requestedSource.trim()
+      const requestedLyricsSource = this._getSource(requestedName)
       if (!requestedLyricsSource) {
         logger(
           'warn',
@@ -380,8 +390,10 @@ export default class LyricsManager {
     }
 
     const sourceName = trackInfo.sourceName
-    const lyricsSource = sourceName
-      ? this.lyricsSources.get(sourceName)
+    const normalizedSourceName =
+      sourceName === 'ytmusic' ? 'youtube' : sourceName
+    const lyricsSource = normalizedSourceName
+      ? this._getSource(normalizedSourceName)
       : undefined
     const isYouTube = sourceName === 'youtube' || sourceName === 'ytmusic'
 
@@ -391,12 +403,12 @@ export default class LyricsManager {
       }
       const captions = await this._fetchFrom(
         lyricsSource,
-        sourceName,
+        normalizedSourceName,
         trackInfo,
         language
       )
       if (captions?.loadType === 'lyrics') {
-        captions.data.provider = sourceName
+        captions.data.provider = normalizedSourceName
         captions.data.kind = 'captions'
         if (captions.data.synced) {
           enrichTemporalMetadata(captions.data, trackInfo.length)
@@ -430,11 +442,11 @@ export default class LyricsManager {
     ])
 
     for (const name of sources) {
-      const source = this.lyricsSources.get(name)
+      const source = this._getSource(name)
       if (!source) continue
 
-      if (isYouTube && name === 'youtube') {
-        if (youtubeCaptions && youtubeCaptions.loadType === 'lyrics') {
+      if (name.toLowerCase() === 'youtube') {
+        if (isYouTube && youtubeCaptions && youtubeCaptions.loadType === 'lyrics') {
           if (youtubeCaptions.data.synced) {
             youtubeCaptions.data.provider = name
             youtubeCaptions.data.kind = 'captions'

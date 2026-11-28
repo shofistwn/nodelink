@@ -232,6 +232,94 @@ test('LyricsManager - synced prioritization and plain fallback', async (t) => {
       assert.equal(result.data.lines?.[0]?.time, 5000)
     }
   })
+
+  await t.test(
+    'requestedSource is case-insensitive (e.g. "lrcred" matches "lrcRed")',
+    async () => {
+      const manager = new LyricsManager(createMockContext())
+      manager.lyricsSources.set(
+        'lrcRed',
+        createMockSource(getSyncedResult('LrcRed Result'))
+      )
+
+      const result = await manager.loadLyrics(
+        {
+          info: {
+            title: 'Test Song',
+            author: 'Test Artist',
+            sourceName: 'spotify',
+            uri: 'spotify:track:test'
+          }
+        },
+        undefined,
+        false,
+        'lrcred'
+      )
+
+      assert.equal(result.loadType, 'lyrics')
+      if (result.loadType === 'lyrics') {
+        assert.equal(result.data.name, 'LrcRed Result')
+        assert.equal(result.data.provider, 'lrcred')
+      }
+    }
+  )
+
+  await t.test(
+    'supports onlyCaptions for ytmusic tracks by resolving to youtube provider',
+    async () => {
+      const manager = new LyricsManager(createMockContext('ytmusic'))
+      manager.lyricsSources.set('youtube', createMockSource(getSyncedResult()))
+
+      const result = await manager.loadLyrics(
+        {
+          info: {
+            title: 'Test Music Video',
+            author: 'Test Artist',
+            sourceName: 'ytmusic',
+            uri: 'ytmusic:video:test'
+          }
+        },
+        undefined,
+        false,
+        undefined,
+        'onlyCaptions'
+      )
+
+      assert.equal(result.loadType, 'lyrics')
+      if (result.loadType === 'lyrics') {
+        assert.equal(result.data.provider, 'youtube')
+        assert.equal(result.data.kind, 'captions')
+        assert.equal(result.data.synced, true)
+      }
+    }
+  )
+
+  await t.test(
+    'skips youtube provider for non-youtube tracks during fallback loop without calling it',
+    async () => {
+      const manager = new LyricsManager(createMockContext('spotify'))
+      let youtubeCalled = false
+
+      manager.lyricsSources.set(
+        'youtube',
+        createMockSource(getSyncedResult('YT'), () => {
+          youtubeCalled = true
+        })
+      )
+
+      const result = await manager.loadLyrics({
+        info: {
+          title: 'Test Track',
+          author: 'Test Artist',
+          sourceName: 'spotify',
+          uri: 'spotify:track:test'
+        }
+      })
+
+      assert.equal(youtubeCalled, false)
+      assert.equal(result.loadType, 'empty')
+    }
+  )
 })
 
 test('loadLyrics - getTypeFromQuery parameter parsing', async (t) => {
