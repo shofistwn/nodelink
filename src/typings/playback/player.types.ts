@@ -461,7 +461,6 @@ export interface LyricsManagerLike {
     skip?: boolean,
     requestedSource?: string,
     type?: 'lyrics' | 'onlyCaptions',
-    format?: 'synced' | 'plain'
   ) => Promise<{
     loadType: 'lyrics'
     data: {

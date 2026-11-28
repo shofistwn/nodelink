@@ -1,5 +1,4 @@
 import type {
-  LyricsFormat,
   LyricsRequestType
 } from '../managers/lyricsManager.ts'
 import type {
@@ -45,7 +44,6 @@ interface LyricsSourceWorkerManager {
       language?: string
       source?: string
       type?: LyricsRequestType
-      format?: LyricsFormat
     }
   ) => boolean
 }
@@ -82,7 +80,6 @@ interface LyricsWorkerManager {
       language?: string
       source?: string
       type?: LyricsRequestType
-      format?: LyricsFormat
     }
   ) => Promise<LyricsResponseValue>
 }
@@ -104,7 +101,6 @@ interface LyricsManagerRuntime {
     skipTrackSource?: boolean,
     requestedSource?: string,
     type?: LyricsRequestType,
-    format?: LyricsFormat
   ) => Promise<LyricsResponseValue>
 }
 
@@ -162,19 +158,6 @@ function getLanguageFromQuery(parsedUrl: URL): string | undefined {
  */
 function getSourceFromQuery(parsedUrl: URL): string | undefined {
   return parsedUrl.searchParams.get('source')?.trim() || undefined
-}
-
-/**
- * Reads the optional `format` query string parameter.
- *
- * @param parsedUrl - Parsed request URL.
- * @returns Normalized lyrics format (`synced` or `plain`), or `undefined` when absent.
- */
-export function getFormatFromQuery(parsedUrl: URL): LyricsFormat | undefined {
-  const rawFormat = parsedUrl.searchParams.get('format')?.trim().toLowerCase()
-  if (rawFormat === 'synced' || rawFormat === 'sync') return 'synced'
-  if (rawFormat === 'plain') return 'plain'
-  return undefined
 }
 
 /**
@@ -246,7 +229,6 @@ async function handler(
   const language = getLanguageFromQuery(parsedUrl)
   const source = getSourceFromQuery(parsedUrl)
   const type = getTypeFromQuery(parsedUrl)
-  const format = getFormatFromQuery(parsedUrl) ?? 'synced'
 
   if (!encodedTrack) {
     logger('warn', 'Lyrics', MISSING_ENCODED_TRACK_MESSAGE)
@@ -267,7 +249,7 @@ async function handler(
     logger(
       'debug',
       'Lyrics',
-      `Request to load lyrics for: ${decodedTrack.info.title}${language ? ` (Lang: ${language})` : ''}${source ? ` (Source: ${source})` : ''}${type ? ` (Type: ${type})` : ''}${format ? ` (Format: ${format})` : ''}`
+      `Request to load lyrics for: ${decodedTrack.info.title}${language ? ` (Lang: ${language})` : ''}${source ? ` (Source: ${source})` : ''}${type ? ` (Type: ${type})` : ''}`
     )
 
     if (runtime.sourceWorkerManager) {
@@ -279,8 +261,7 @@ async function handler(
           decodedTrackInfo: decodedTrack.info,
           language,
           source,
-          type,
-          format
+          type
         }
       )
       if (delegated) {
@@ -295,8 +276,7 @@ async function handler(
         decodedTrackInfo: decodedTrack.info,
         language,
         source,
-        type,
-        format
+        type
       })
     } else {
       lyricsData = await runtime.lyrics.loadLyrics(
@@ -304,8 +284,7 @@ async function handler(
         language,
         undefined,
         source,
-        type,
-        format
+        type
       )
     }
 

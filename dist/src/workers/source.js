@@ -1191,7 +1191,7 @@ else {
                     result = await lyrics.loadLyrics({
                         info: payload
                             .decodedTrackInfo
-                    }, payload.language, undefined, payload.source, payload.type, payload.format);
+                    }, payload.language, undefined, payload.source, payload.type);
                     break;
                 }
                 case 'loadChapters':

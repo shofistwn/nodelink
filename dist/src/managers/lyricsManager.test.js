@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getFormatFromQuery, getTypeFromQuery } from '../api/loadLyrics.js';
+import { getTypeFromQuery } from '../api/loadLyrics.js';
 import LyricsManager from './lyricsManager.js';
 const createMockContext = (trackSource = 'spotify') => ({
     options: {
@@ -30,7 +30,7 @@ const createMockSource = (result, onCall) => ({
         return result;
     }
 });
-test('LyricsManager - format and type parameter support', async (t) => {
+test('LyricsManager - synced prioritization and plain fallback', async (t) => {
     const getSyncedResult = (name = 'Synced Lyrics') => ({
         loadType: 'lyrics',
         data: {
@@ -53,60 +53,13 @@ test('LyricsManager - format and type parameter support', async (t) => {
             ]
         }
     });
-    await t.test('returns synced lyrics when format="synced"', async () => {
+    await t.test('stops at first provider when synced lyrics exist', async () => {
         const manager = new LyricsManager(createMockContext());
-        manager.lyricsSources.set('lrclib', createMockSource(getSyncedResult()));
-        const result = await manager.loadLyrics({
-            info: {
-                title: 'Test Song',
-                author: 'Test Artist',
-                sourceName: 'spotify',
-                uri: 'spotify:track:test'
-            }
-        }, undefined, false, undefined, 'lyrics', 'synced');
-        assert.equal(result.loadType, 'lyrics');
-        if (result.loadType === 'lyrics') {
-            assert.equal(result.data.synced, true);
-            assert.equal(result.data.lines?.[0]?.time, 5000);
-        }
-    });
-    await t.test('returns empty when format="synced" and only plain lyrics exist', async () => {
-        const manager = new LyricsManager(createMockContext());
-        manager.lyricsSources.set('custom', createMockSource(getPlainResult()));
-        const result = await manager.loadLyrics({
-            info: {
-                title: 'Test Song',
-                author: 'Test Artist',
-                sourceName: 'spotify',
-                uri: 'spotify:track:test'
-            }
-        }, undefined, false, undefined, 'lyrics', 'synced');
-        assert.equal(result.loadType, 'empty');
-    });
-    await t.test('converts synced lyrics to plain when format="plain"', async () => {
-        const manager = new LyricsManager(createMockContext());
-        manager.lyricsSources.set('lrclib', createMockSource(getSyncedResult()));
-        const result = await manager.loadLyrics({
-            info: {
-                title: 'Test Song',
-                author: 'Test Artist',
-                sourceName: 'spotify',
-                uri: 'spotify:track:test'
-            }
-        }, undefined, false, undefined, 'lyrics', 'plain');
-        assert.equal(result.loadType, 'lyrics');
-        if (result.loadType === 'lyrics') {
-            assert.equal(result.data.synced, false);
-            assert.equal(result.data.introEndMs, undefined);
-            assert.equal(result.data.outroStartMs, undefined);
-            assert.equal(result.data.lines?.[0]?.text, 'Line 1');
-            assert.equal(result.data.lines?.[0]?.time, 0);
-            assert.equal(result.data.lines?.[0]?.duration, 0);
-        }
-    });
-    await t.test('defaults to synced lyrics when format is not specified', async () => {
-        const manager = new LyricsManager(createMockContext());
-        manager.lyricsSources.set('lrclib', createMockSource(getSyncedResult()));
+        let lrclibCalled = false;
+        manager.lyricsSources.set('lrcRed', createMockSource(getSyncedResult('LrcRed Synced')));
+        manager.lyricsSources.set('lrclib', createMockSource(getSyncedResult('LRCLIB Synced'), () => {
+            lrclibCalled = true;
+        }));
         const result = await manager.loadLyrics({
             info: {
                 title: 'Test Song',
@@ -115,8 +68,10 @@ test('LyricsManager - format and type parameter support', async (t) => {
                 uri: 'spotify:track:test'
             }
         });
+        assert.equal(lrclibCalled, false);
         assert.equal(result.loadType, 'lyrics');
         if (result.loadType === 'lyrics') {
+            assert.equal(result.data.provider, 'lrcRed');
             assert.equal(result.data.synced, true);
             assert.equal(result.data.lines?.[0]?.time, 5000);
         }
@@ -140,7 +95,7 @@ test('LyricsManager - format and type parameter support', async (t) => {
                 sourceName: 'spotify',
                 uri: 'spotify:track:test'
             }
-        }, undefined, false, undefined, 'lyrics', 'synced');
+        });
         assert.equal(lrcRedCalled, true);
         assert.equal(lrclibCalled, true);
         assert.equal(result.loadType, 'lyrics');
@@ -150,11 +105,16 @@ test('LyricsManager - format and type parameter support', async (t) => {
             assert.equal(result.data.lines?.[0]?.time, 5000);
         }
     });
-    await t.test('stops at first provider when synced format is satisfied', async () => {
+    await t.test('falls back to plain lyrics if no provider has synced lyrics', async () => {
         const manager = new LyricsManager(createMockContext());
+        let lrcRedCalled = false;
         let lrclibCalled = false;
-        manager.lyricsSources.set('lrcRed', createMockSource(getSyncedResult('LrcRed Synced')));
-        manager.lyricsSources.set('lrclib', createMockSource(getSyncedResult('LRCLIB Synced'), () => {
+        // lrcRed has plain lyrics
+        manager.lyricsSources.set('lrcRed', createMockSource(getPlainResult('LrcRed Plain'), () => {
+            lrcRedCalled = true;
+        }));
+        // lrclib has empty lyrics
+        manager.lyricsSources.set('lrclib', createMockSource({ loadType: 'empty', data: {} }, () => {
             lrclibCalled = true;
         }));
         const result = await manager.loadLyrics({
@@ -164,15 +124,31 @@ test('LyricsManager - format and type parameter support', async (t) => {
                 sourceName: 'spotify',
                 uri: 'spotify:track:test'
             }
-        }, undefined, false, undefined, 'lyrics', 'synced');
-        assert.equal(lrclibCalled, false);
+        });
+        assert.equal(lrcRedCalled, true);
+        assert.equal(lrclibCalled, true);
         assert.equal(result.loadType, 'lyrics');
         if (result.loadType === 'lyrics') {
             assert.equal(result.data.provider, 'lrcRed');
-            assert.equal(result.data.synced, true);
+            assert.equal(result.data.synced, false);
+            assert.equal(result.data.lines?.[0]?.text, 'Line 1');
         }
     });
-    await t.test('converts onlyCaptions to plain when format="plain"', async () => {
+    await t.test('returns empty when all providers return empty', async () => {
+        const manager = new LyricsManager(createMockContext());
+        manager.lyricsSources.set('lrcRed', createMockSource({ loadType: 'empty', data: {} }));
+        manager.lyricsSources.set('lrclib', createMockSource({ loadType: 'empty', data: {} }));
+        const result = await manager.loadLyrics({
+            info: {
+                title: 'Test Song',
+                author: 'Test Artist',
+                sourceName: 'spotify',
+                uri: 'spotify:track:test'
+            }
+        });
+        assert.equal(result.loadType, 'empty');
+    });
+    await t.test('supports onlyCaptions request', async () => {
         const manager = new LyricsManager(createMockContext('youtube'));
         manager.lyricsSources.set('youtube', createMockSource(getSyncedResult()));
         const result = await manager.loadLyrics({
@@ -182,23 +158,16 @@ test('LyricsManager - format and type parameter support', async (t) => {
                 sourceName: 'youtube',
                 uri: 'youtube:video:test'
             }
-        }, undefined, false, undefined, 'onlyCaptions', 'plain');
+        }, undefined, false, undefined, 'onlyCaptions');
         assert.equal(result.loadType, 'lyrics');
         if (result.loadType === 'lyrics') {
             assert.equal(result.data.kind, 'captions');
-            assert.equal(result.data.synced, false);
-            assert.equal(result.data.lines?.[0]?.time, 0);
+            assert.equal(result.data.synced, true);
+            assert.equal(result.data.lines?.[0]?.time, 5000);
         }
     });
 });
-test('loadLyrics - getFormatFromQuery and getTypeFromQuery parameter parsing', async (t) => {
-    await t.test('detects format=synced and format=sync', () => {
-        assert.equal(getFormatFromQuery(new URL('http://localhost/loadlyrics?format=synced')), 'synced');
-        assert.equal(getFormatFromQuery(new URL('http://localhost/loadlyrics?format=sync')), 'synced');
-    });
-    await t.test('detects format=plain', () => {
-        assert.equal(getFormatFromQuery(new URL('http://localhost/loadlyrics?format=plain')), 'plain');
-    });
+test('loadLyrics - getTypeFromQuery parameter parsing', async (t) => {
     await t.test('getTypeFromQuery only handles onlycaptions and lyrics', () => {
         assert.equal(getTypeFromQuery(new URL('http://localhost/loadlyrics?type=onlycaptions')), 'onlyCaptions');
         assert.equal(getTypeFromQuery(new URL('http://localhost/loadlyrics?type=captions')), 'onlyCaptions');

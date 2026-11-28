@@ -46,11 +46,6 @@ export interface TrackInfoLike {
  */
 export type LyricsRequestType = 'onlyCaptions' | 'lyrics'
 
-/**
- * Format mode for lyrics requests.
- * @public
- */
-export type LyricsFormat = 'synced' | 'plain'
 
 /**
  * Single line in a lyrics document with timing information.
@@ -139,8 +134,7 @@ export interface LyricsSourceInstance {
   /** Fetches lyrics for a track. */
   getLyrics: (
     trackInfo: TrackInfoLike,
-    language?: string,
-    format?: LyricsFormat
+    language?: string
   ) => Promise<LyricsLoadResult>
 }
 
@@ -207,25 +201,6 @@ const enrichTemporalMetadata = (
   }
 }
 
-const toPlainLyrics = (data: LyricsData): LyricsData => {
-  return {
-    ...data,
-    synced: false,
-    introEndMs: undefined,
-    outroStartMs: undefined,
-    lines: data.lines?.map((line) => {
-      const { text, section, kind, isBackground } = line
-      return {
-        text,
-        time: 0,
-        duration: 0,
-        ...(section ? { section } : {}),
-        ...(kind ? { kind } : {}),
-        ...(isBackground !== undefined ? { isBackground } : {})
-      }
-    })
-  }
-}
 
 /**
  * Manages lyrics provider discovery, loading, and fallback lookups.
@@ -298,11 +273,10 @@ export default class LyricsManager {
     source: LyricsSourceInstance,
     name: string | undefined,
     trackInfo: TrackInfoLike,
-    language?: string,
-    format: LyricsFormat = 'synced'
+    language?: string
   ): Promise<LyricsLoadResult> {
     try {
-      return await source.getLyrics(trackInfo, language, format)
+      return await source.getLyrics(trackInfo, language)
     } catch (e) {
       const message = getErrorMessage(e)
       logger('warn', 'Lyrics', `Lyrics source ${name} threw: ${message}`)
@@ -315,8 +289,7 @@ export default class LyricsManager {
     language?: string,
     skipTrackSource = false,
     requestedSource?: string,
-    type: LyricsRequestType = 'lyrics',
-    format: LyricsFormat = 'synced'
+    type: LyricsRequestType = 'lyrics'
   ): Promise<LyricsLoadResult> {
     if (!decodedTrack?.info?.sourceName || !decodedTrack.info?.uri) {
       logger(
@@ -394,19 +367,13 @@ export default class LyricsManager {
       )
       const requestedLyrics = await requestedLyricsSource.getLyrics(
         trackInfo,
-        language,
-        format
+        language
       )
       if (requestedLyrics?.loadType === 'lyrics') {
         requestedLyrics.data.provider = requestedName
         requestedLyrics.data.kind = 'lyrics'
-        if (format === 'synced') {
-          if (!requestedLyrics.data.synced) {
-            return { loadType: 'empty', data: {} }
-          }
+        if (requestedLyrics.data.synced) {
           enrichTemporalMetadata(requestedLyrics.data, trackInfo.length)
-        } else {
-          requestedLyrics.data = toPlainLyrics(requestedLyrics.data)
         }
       }
       return requestedLyrics
@@ -426,15 +393,12 @@ export default class LyricsManager {
         lyricsSource,
         sourceName,
         trackInfo,
-        language,
-        format
+        language
       )
       if (captions?.loadType === 'lyrics') {
         captions.data.provider = sourceName
         captions.data.kind = 'captions'
-        if (format === 'plain') {
-          captions.data = toPlainLyrics(captions.data)
-        } else {
+        if (captions.data.synced) {
           enrichTemporalMetadata(captions.data, trackInfo.length)
         }
       }
@@ -443,10 +407,11 @@ export default class LyricsManager {
 
     let youtubeCaptions: LyricsLoadResult | null = null
     let lastError: LyricsLoadResult | null = null
+    let plainCandidate: LyricsLoadResult | null = null
 
     if (isYouTube && lyricsSource && !skipTrackSource) {
       try {
-        const result = await lyricsSource.getLyrics(trackInfo, language, format)
+        const result = await lyricsSource.getLyrics(trackInfo, language)
         if (result && result.loadType === 'lyrics') {
           youtubeCaptions = result
         }
@@ -470,17 +435,17 @@ export default class LyricsManager {
 
       if (isYouTube && name === 'youtube') {
         if (youtubeCaptions && youtubeCaptions.loadType === 'lyrics') {
-          if (format === 'synced' && !youtubeCaptions.data.synced) {
-            continue
-          }
-          youtubeCaptions.data.provider = name
-          youtubeCaptions.data.kind = 'captions'
-          if (format === 'plain') {
-            youtubeCaptions.data = toPlainLyrics(youtubeCaptions.data)
-          } else {
+          if (youtubeCaptions.data.synced) {
+            youtubeCaptions.data.provider = name
+            youtubeCaptions.data.kind = 'captions'
             enrichTemporalMetadata(youtubeCaptions.data, trackInfo.length)
+            return youtubeCaptions
           }
-          return youtubeCaptions
+          if (!plainCandidate) {
+            youtubeCaptions.data.provider = name
+            youtubeCaptions.data.kind = 'captions'
+            plainCandidate = youtubeCaptions
+          }
         }
         continue
       }
@@ -494,8 +459,7 @@ export default class LyricsManager {
         source,
         name,
         trackInfo,
-        language,
-        format
+        language
       )
 
       if (lyrics?.loadType === 'error') {
@@ -504,12 +468,7 @@ export default class LyricsManager {
       }
 
       if (lyrics?.loadType === 'lyrics') {
-        if (format === 'synced') {
-          if (!lyrics.data.synced) {
-            // Not synced, lempar ke provider selanjutnya
-            continue
-          }
-
+        if (lyrics.data.synced) {
           if (
             isYouTube &&
             youtubeCaptions?.loadType === 'lyrics' &&
@@ -543,12 +502,17 @@ export default class LyricsManager {
           return lyrics
         }
 
-        // format === 'plain' (default)
-        lyrics.data.provider = name
-        lyrics.data.kind = 'lyrics'
-        lyrics.data = toPlainLyrics(lyrics.data)
-        return lyrics
+        // Plain lyrics: simpan sebagai kandidat fallback jika belum ada
+        if (!plainCandidate) {
+          lyrics.data.provider = name
+          lyrics.data.kind = 'lyrics'
+          plainCandidate = lyrics
+        }
       }
+    }
+
+    if (plainCandidate) {
+      return plainCandidate
     }
 
     if (lastError) {

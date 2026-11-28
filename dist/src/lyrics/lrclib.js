@@ -298,22 +298,19 @@ export default class LRCLIBLyrics {
      * @param format - Requested output format (synced or plain).
      * @returns Lyrics result or an empty payload when the item has no lyrics.
      */
-    buildLyricsResult(match, format = 'synced') {
-        if (format === 'synced') {
-            if (match.syncedLyrics) {
-                const lines = this.parseLrc(match.syncedLyrics);
-                if (lines.length > 0) {
-                    return {
-                        loadType: 'lyrics',
-                        data: {
-                            name: match.trackName,
-                            synced: true,
-                            lines
-                        }
-                    };
-                }
+    buildLyricsResult(match) {
+        if (match.syncedLyrics) {
+            const lines = this.parseLrc(match.syncedLyrics);
+            if (lines.length > 0) {
+                return {
+                    loadType: 'lyrics',
+                    data: {
+                        name: match.trackName,
+                        synced: true,
+                        lines
+                    }
+                };
             }
-            return { loadType: 'empty', data: {} };
         }
         if (match.plainLyrics) {
             const lines = this.parsePlainLyrics(match.plainLyrics);
@@ -324,24 +321,6 @@ export default class LRCLIBLyrics {
                         name: match.trackName,
                         synced: false,
                         lines
-                    }
-                };
-            }
-        }
-        if (match.syncedLyrics) {
-            const lines = this.parseLrc(match.syncedLyrics);
-            if (lines.length > 0) {
-                return {
-                    loadType: 'lyrics',
-                    data: {
-                        name: match.trackName,
-                        synced: false,
-                        lines: lines.map((line) => ({
-                            ...line,
-                            time: 0,
-                            duration: 0,
-                            words: []
-                        }))
                     }
                 };
             }
@@ -360,7 +339,7 @@ export default class LRCLIBLyrics {
      * @param format - Desired lyrics format (synced or plain).
      * @returns Lyrics payload, empty result, or structured error response.
      */
-    async getLyrics(trackInfo, _language, format = 'synced') {
+    async getLyrics(trackInfo, _language) {
         const parsedTrack = parseTrackQuery(trackInfo.title);
         const sanitizedAuthor = cleanMetadata(trackInfo.author, false);
         const artist = parsedTrack.artist ?? sanitizedAuthor;
@@ -409,7 +388,7 @@ export default class LRCLIBLyrics {
                     : response.body;
                 const direct = parseSearchResults([directBody])[0];
                 if (direct) {
-                    const directResult = this.buildLyricsResult(direct, format);
+                    const directResult = this.buildLyricsResult(direct);
                     if (directResult.loadType === 'lyrics')
                         return directResult;
                 }
@@ -435,7 +414,7 @@ export default class LRCLIBLyrics {
             if (!bestMatch) {
                 return { loadType: 'empty', data: {} };
             }
-            return this.buildLyricsResult(bestMatch, format);
+            return this.buildLyricsResult(bestMatch);
         }
         catch (error) {
             const message = getErrorMessage(error instanceof Error ? error : String(error));

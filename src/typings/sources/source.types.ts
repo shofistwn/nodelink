@@ -753,7 +753,6 @@ export interface LyricsManager {
     skipTrackSource?: boolean,
     requestedSource?: string,
     type?: 'lyrics' | 'onlyCaptions',
-    format?: 'synced' | 'plain'
   ) => Promise<unknown>
   /** Load lyrics sources */
   loadFolder: () => Promise<void>

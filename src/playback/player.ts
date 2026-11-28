@@ -4108,8 +4108,7 @@ export class Player {
       undefined,
       this.skipTrackSource,
       undefined,
-      'lyrics',
-      'synced'
+      'lyrics'
     )
 
     if (lyricsData && lyricsData.loadType === 'lyrics') {

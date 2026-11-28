@@ -1769,7 +1769,7 @@ async function processQueue(queueKey) {
                 break;
             }
             case 'loadLyrics': {
-                const { decodedTrackInfo, language, source, type, format } = (payload ??
+                const { decodedTrackInfo, language, source, type } = (payload ??
                     {});
                 const trackInfo = {
                     ...decodedTrackInfo,
@@ -1778,7 +1778,7 @@ async function processQueue(queueKey) {
                     uri: decodedTrackInfo.uri
                 };
                 const lyrics = await getLyricsManager();
-                result = await lyrics.loadLyrics({ info: trackInfo }, language, undefined, source, type, format);
+                result = await lyrics.loadLyrics({ info: trackInfo }, language, undefined, source, type);
                 break;
             }
             case 'loadChapters': {

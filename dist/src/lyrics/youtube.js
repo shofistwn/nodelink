@@ -75,7 +75,7 @@ export default class YouTubeLyrics {
      * @param format - Desired lyrics format (synced or plain).
      * @returns Lyrics payload, empty result, or provider error.
      */
-    async getLyrics(trackInfo, language, format = 'synced') {
+    async getLyrics(trackInfo, language) {
         const resolvedTrack = await this.nodelink.sources.resolve(trackInfo.uri, trackInfo.sourceName);
         let captionTracks = resolvedTrack.data?.pluginInfo?.captions;
         if (typeof captionTracks === 'string') {
@@ -120,21 +120,18 @@ export default class YouTubeLyrics {
             logger('warn', 'Lyrics', `Invalid lyrics format received for ${trackInfo.title}`);
             return { loadType: 'empty', data: {} };
         }
-        const isSynced = format === 'synced';
         const lines = lyrics.events
             .map((event) => {
             const text = event.segs?.map((segment) => segment.utf8).join('') || '';
-            const words = isSynced
-                ? event.segs?.map((segment) => ({
-                    text: decodeCaptionText(segment.utf8),
-                    timestamp: event.tStartMs + (segment.tOffsetMs || 0),
-                    duration: 0
-                })) || []
-                : [];
+            const words = event.segs?.map((segment) => ({
+                text: decodeCaptionText(segment.utf8),
+                timestamp: event.tStartMs + (segment.tOffsetMs || 0),
+                duration: 0
+            })) || [];
             return {
                 text: decodeCaptionText(text),
-                time: isSynced ? event.tStartMs : 0,
-                duration: isSynced ? event.dDurationMs || 0 : 0,
+                time: event.tStartMs,
+                duration: event.dDurationMs || 0,
                 words
             };
         })
@@ -143,7 +140,7 @@ export default class YouTubeLyrics {
             loadType: 'lyrics',
             data: {
                 name: trackLang.name,
-                synced: isSynced,
+                synced: true,
                 lang: trackLang.languageCode,
                 lines,
                 langs

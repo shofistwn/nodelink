@@ -1,5 +1,4 @@
 import type {
-  LyricsFormat,
   LyricsLine,
   LyricsResult,
   TrackInfo
@@ -455,27 +454,20 @@ export default class LRCLIBLyrics {
    * @param format - Requested output format (synced or plain).
    * @returns Lyrics result or an empty payload when the item has no lyrics.
    */
-  private buildLyricsResult(
-    match: LRCLibSearchItem,
-    format: LyricsFormat = 'synced'
-  ): LyricsResult {
-    if (format === 'synced') {
-      if (match.syncedLyrics) {
-        const lines = this.parseLrc(match.syncedLyrics)
+  private buildLyricsResult(match: LRCLibSearchItem): LyricsResult {
+    if (match.syncedLyrics) {
+      const lines = this.parseLrc(match.syncedLyrics)
 
-        if (lines.length > 0) {
-          return {
-            loadType: 'lyrics',
-            data: {
-              name: match.trackName,
-              synced: true,
-              lines
-            }
+      if (lines.length > 0) {
+        return {
+          loadType: 'lyrics',
+          data: {
+            name: match.trackName,
+            synced: true,
+            lines
           }
         }
       }
-
-      return { loadType: 'empty', data: {} }
     }
 
     if (match.plainLyrics) {
@@ -488,26 +480,6 @@ export default class LRCLIBLyrics {
             name: match.trackName,
             synced: false,
             lines
-          }
-        }
-      }
-    }
-
-    if (match.syncedLyrics) {
-      const lines = this.parseLrc(match.syncedLyrics)
-
-      if (lines.length > 0) {
-        return {
-          loadType: 'lyrics',
-          data: {
-            name: match.trackName,
-            synced: false,
-            lines: lines.map((line) => ({
-              ...line,
-              time: 0,
-              duration: 0,
-              words: []
-            }))
           }
         }
       }
@@ -530,8 +502,7 @@ export default class LRCLIBLyrics {
    */
   public async getLyrics(
     trackInfo: TrackInfo,
-    _language?: string,
-    format: LyricsFormat = 'synced'
+    _language?: string
   ): Promise<LyricsResult> {
     const parsedTrack = parseTrackQuery(trackInfo.title)
     const sanitizedAuthor = cleanMetadata(trackInfo.author, false)
@@ -586,7 +557,7 @@ export default class LRCLIBLyrics {
             : (response.body as JsonValue)
         const direct = parseSearchResults([directBody])[0]
         if (direct) {
-          const directResult = this.buildLyricsResult(direct, format)
+          const directResult = this.buildLyricsResult(direct)
           if (directResult.loadType === 'lyrics') return directResult
         }
       }
@@ -630,7 +601,7 @@ export default class LRCLIBLyrics {
         return { loadType: 'empty', data: {} }
       }
 
-      return this.buildLyricsResult(bestMatch, format)
+      return this.buildLyricsResult(bestMatch)
     } catch (error) {
       const message = getErrorMessage(
         error instanceof Error ? error : String(error)

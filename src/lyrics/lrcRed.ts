@@ -1,5 +1,4 @@
 import type {
-  LyricsFormat,
   LyricsLine,
   LyricsResult,
   TrackInfo
@@ -160,8 +159,7 @@ export default class LrcRedLyrics {
 
   async getLyrics(
     track: TrackInfo,
-    _language?: string,
-    format: LyricsFormat = 'synced'
+    _language?: string
   ): Promise<LyricsResult> {
     const proxy = this._getProxy()
     const headers = {
@@ -235,15 +233,12 @@ export default class LrcRedLyrics {
       this._reportProxy(proxy, true, lyricsResponse.statusCode ?? 200)
       const lines = this._parseTtml(lyricsResponse.body)
       if (!lines.length) return { loadType: 'empty', data: {} }
-      const isSynced = format === 'synced'
       return {
         loadType: 'lyrics',
         data: {
           name: detail.title ?? track.title,
-          synced: isSynced,
-          lines: isSynced
-            ? lines
-            : lines.map((l) => ({ ...l, time: 0, duration: 0, words: [] })),
+          synced: true,
+          lines,
           attribution: {
             name: 'lrc.red',
             url: detail.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`
