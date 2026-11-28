@@ -91,7 +91,7 @@ test('LyricsManager - format and type parameter support', async (t) => {
 
   await t.test('returns empty when format="synced" and only plain lyrics exist', async () => {
     const manager = new LyricsManager(createMockContext())
-    manager.lyricsSources.set('genius', createMockSource(getPlainResult()))
+    manager.lyricsSources.set('custom', createMockSource(getPlainResult()))
 
     const result = await manager.loadLyrics(
       {
