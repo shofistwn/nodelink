@@ -95,12 +95,13 @@ export default class LrcRedLyrics {
             let span = spans.exec(body);
             while (span) {
                 text += decode(body.slice(cursor, span.index).replace(/<[^>]+>/g, ''));
-                const wordText = decode((span[2] ?? '').replace(/<[^>]+>/g, '')).trim();
+                const rawWord = decode((span[2] ?? '').replace(/<[^>]+>/g, ''));
+                const wordText = rawWord.trim();
                 const spanAttrs = span[1] ?? '';
                 const wordStart = timeMs(spanAttrs.match(/\bbegin=["']([^"']+)["']/i)?.[1]);
                 const wordEnd = timeMs(spanAttrs.match(/\bend=["']([^"']+)["']/i)?.[1]);
                 if (wordText) {
-                    text += wordText;
+                    text += rawWord;
                     if (wordStart !== null)
                         words.push({
                             text: wordText,

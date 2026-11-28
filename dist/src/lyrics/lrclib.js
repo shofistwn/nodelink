@@ -6,7 +6,6 @@ const CLEAN_PATTERNS = [
     /VEVO$/i
 ];
 const FEAT_PATTERN = /\s*[([]\s*(?:ft\.?|feat\.?|featuring)\s+[^)\]]+[)\]]/gi;
-const TIME_TAG_PATTERN = /\[(\d+):(\d{2})(?:\.(\d{2,3}))?\]/g;
 const SEPARATORS = [' - ', ' – ', ' — '];
 /**
  * Cleans arbitrary noise from track metadata strings.
@@ -202,11 +201,12 @@ export default class LRCLIBLyrics {
             return [];
         const lines = [];
         const rawLines = lrcText.split('\n');
+        const timeTagPattern = /\[(\d+):(\d{2})(?:\.(\d{2,3}))?\]/g;
         for (const rawLine of rawLines) {
             const timestamps = [];
             let match;
-            TIME_TAG_PATTERN.lastIndex = 0;
-            while ((match = TIME_TAG_PATTERN.exec(rawLine)) !== null) {
+            timeTagPattern.lastIndex = 0;
+            while ((match = timeTagPattern.exec(rawLine)) !== null) {
                 const minutes = Number.parseInt(match[1] || '0', 10);
                 const seconds = Number.parseInt(match[2] || '0', 10);
                 const millisecondsText = match[3] || '0';
@@ -215,7 +215,7 @@ export default class LRCLIBLyrics {
             }
             if (timestamps.length === 0)
                 continue;
-            const text = rawLine.replace(TIME_TAG_PATTERN, '').trim();
+            const text = rawLine.replace(timeTagPattern, '').trim();
             const isInstrumental = text.toLowerCase() === 'instrumental' ||
                 text.toLowerCase() === '[instrumental]' ||
                 text.length === 0;

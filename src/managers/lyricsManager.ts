@@ -195,8 +195,8 @@ const enrichTemporalMetadata = (
     const lastEnd = last.time + Math.max(0, last.duration || 0)
     if (trackLengthMs && trackLengthMs > lastEnd && lastEnd > 0) {
       data.outroStartMs = lastEnd
-    } else if (!last.duration && last.time > 0) {
-      data.outroStartMs = last.time
+    } else if (lastEnd > 0) {
+      data.outroStartMs = lastEnd
     }
   }
 }

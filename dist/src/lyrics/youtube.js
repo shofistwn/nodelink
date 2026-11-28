@@ -138,7 +138,8 @@ export default class YouTubeLyrics {
                 words
             };
         })
-            .filter((line) => line.text.length > 0);
+            .filter((line) => line.text.length > 0)
+            .sort((a, b) => a.time - b.time);
         return {
             loadType: 'lyrics',
             data: {
