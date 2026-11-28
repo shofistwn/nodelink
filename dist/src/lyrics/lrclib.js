@@ -15,7 +15,7 @@ const SEPARATORS = [' - ', ' – ', ' — '];
  * @returns Sanitized string.
  */
 function cleanMetadata(text, aggressive = true) {
-    let result = text.trim();
+    let result = (text ?? '').trim();
     if (aggressive) {
         for (const pattern of CLEAN_PATTERNS) {
             result = result.replace(pattern, '');
@@ -108,12 +108,19 @@ function getBoolean(value) {
  * @param payload - Raw search response body.
  * @returns Collection of normalized LRCLIB items.
  */
+function safeParseJson(value) {
+    if (typeof value !== 'string')
+        return value;
+    try {
+        return JSON.parse(value);
+    }
+    catch {
+        return null;
+    }
+}
 function parseSearchResults(payload) {
-    const rawList = Array.isArray(payload)
-        ? payload
-        : typeof payload === 'string'
-            ? JSON.parse(payload)
-            : [];
+    const parsed = safeParseJson(payload);
+    const rawList = Array.isArray(parsed) ? parsed : [];
     const results = [];
     for (const entry of rawList) {
         const record = getRecordFromValue(entry);
@@ -389,10 +396,8 @@ export default class LRCLIBLyrics {
             }
             if (response?.statusCode === 200 && !response.error) {
                 this.reportProxy(proxy, true, response.statusCode);
-                const directBody = typeof response.body === 'string'
-                    ? JSON.parse(response.body)
-                    : response.body;
-                const direct = parseSearchResults([directBody])[0];
+                const directBody = safeParseJson(response.body);
+                const direct = directBody ? parseSearchResults([directBody])[0] : null;
                 if (direct) {
                     const directResult = this.buildLyricsResult(direct);
                     if (directResult.loadType === 'lyrics')

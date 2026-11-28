@@ -1,3 +1,12 @@
+const safeParseJson = <T = unknown>(value: unknown): T | null => {
+  if (typeof value !== 'string') return value as T
+  try {
+    return JSON.parse(value) as T
+  } catch {
+    return null
+  }
+}
+
 import type {
   NodelinkInstanceForYouTubeLyrics,
   YouTubeCaptionResponse,
@@ -143,7 +152,9 @@ export default class YouTubeLyrics {
     )
 
     const trackLang = this._pickCaptionTrack(captionTracks, language)
-    if (!trackLang) return { loadType: 'empty', data: {} }
+    if (!trackLang || typeof trackLang.baseUrl !== 'string' || !trackLang.baseUrl) {
+      return { loadType: 'empty', data: {} }
+    }
 
     let url = trackLang.baseUrl
     if (url.includes('fmt=')) {
@@ -164,7 +175,7 @@ export default class YouTubeLyrics {
       return { loadType: 'empty', data: {} }
     }
 
-    const lyrics = body as YouTubeCaptionResponse | null | undefined
+    const lyrics = (typeof body === 'string' ? safeParseJson<YouTubeCaptionResponse>(body) : body) as YouTubeCaptionResponse | null | undefined
     if (!lyrics?.events) {
       logger(
         'warn',

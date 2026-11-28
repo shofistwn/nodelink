@@ -5,8 +5,18 @@ const CLEAN_PATTERNS = [
     /\s*-\s*Topic$/i,
     /VEVO$/i
 ];
+const safeParseJson = (value) => {
+    if (typeof value !== 'string')
+        return value;
+    try {
+        return JSON.parse(value);
+    }
+    catch {
+        return null;
+    }
+};
 const cleanMetadata = (text) => {
-    let result = text.trim();
+    let result = (text ?? '').trim();
     for (const pattern of CLEAN_PATTERNS) {
         result = result.replace(pattern, '');
     }
@@ -156,10 +166,8 @@ export default class LrcRedLyrics {
                     return { loadType: 'empty', data: {} };
                 }
                 this._reportProxy(proxy, true, search.statusCode ?? 200);
-                const payload = (typeof search.body === 'string'
-                    ? JSON.parse(search.body)
-                    : search.body);
-                const hits = payload.hits ?? [];
+                const payload = safeParseJson(search.body);
+                const hits = payload?.hits ?? [];
                 const norm = (s) => (s ?? '')
                     .toLowerCase()
                     .replace(/[^\p{L}\p{N}]+/gu, ' ')
@@ -181,10 +189,8 @@ export default class LrcRedLyrics {
                 return { loadType: 'empty', data: {} };
             }
             this._reportProxy(proxy, true, detailResponse.statusCode ?? 200);
-            const detail = (typeof detailResponse.body === 'string'
-                ? JSON.parse(detailResponse.body)
-                : detailResponse.body);
-            if (!detail.files?.ttml)
+            const detail = safeParseJson(detailResponse.body);
+            if (!detail?.files?.ttml)
                 return { loadType: 'empty', data: {} };
             const lyricsResponse = await request(detail.files.ttml, pageUrl);
             if (lyricsResponse.error ||

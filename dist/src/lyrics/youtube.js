@@ -1,3 +1,13 @@
+const safeParseJson = (value) => {
+    if (typeof value !== 'string')
+        return value;
+    try {
+        return JSON.parse(value);
+    }
+    catch {
+        return null;
+    }
+};
 import { logger, makeRequest } from '../utils.js';
 /**
  * Decodes common HTML entities found in YouTube caption segments.
@@ -99,8 +109,9 @@ export default class YouTubeLyrics {
             isTranslatable: caption.isTranslatable
         }));
         const trackLang = this._pickCaptionTrack(captionTracks, language);
-        if (!trackLang)
+        if (!trackLang || typeof trackLang.baseUrl !== 'string' || !trackLang.baseUrl) {
             return { loadType: 'empty', data: {} };
+        }
         let url = trackLang.baseUrl;
         if (url.includes('fmt=')) {
             url = url.replace(/fmt=[^&]+/, 'fmt=json3');
@@ -115,7 +126,7 @@ export default class YouTubeLyrics {
             logger('error', 'Lyrics', `Failed to fetch lyrics content from ${url}: ${error || statusCode}`);
             return { loadType: 'empty', data: {} };
         }
-        const lyrics = body;
+        const lyrics = (typeof body === 'string' ? safeParseJson(body) : body);
         if (!lyrics?.events) {
             logger('warn', 'Lyrics', `Invalid lyrics format received for ${trackInfo.title}`);
             return { loadType: 'empty', data: {} };

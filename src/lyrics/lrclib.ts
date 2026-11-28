@@ -108,8 +108,8 @@ type LRCLibNodeLink = {
  * @param aggressive - Whether to apply noise tags removal.
  * @returns Sanitized string.
  */
-function cleanMetadata(text: string, aggressive = true): string {
-  let result = text.trim()
+function cleanMetadata(text?: string, aggressive = true): string {
+  let result = (text ?? '').trim()
   if (aggressive) {
     for (const pattern of CLEAN_PATTERNS) {
       result = result.replace(pattern, '')
@@ -125,7 +125,7 @@ function cleanMetadata(text: string, aggressive = true): string {
  * @param raw - Raw title string potentially holding artist prefix.
  * @returns Cleaned title and resolved artist string if found.
  */
-function parseTrackQuery(raw: string): ParsedTrackQuery {
+function parseTrackQuery(raw?: string): ParsedTrackQuery {
   const cleaned = cleanMetadata(raw, true)
 
   for (const sep of SEPARATORS) {
@@ -216,12 +216,18 @@ function getBoolean(value: unknown): boolean | undefined {
  * @param payload - Raw search response body.
  * @returns Collection of normalized LRCLIB items.
  */
+function safeParseJson<T = unknown>(value: unknown): T | null {
+  if (typeof value !== 'string') return value as T
+  try {
+    return JSON.parse(value) as T
+  } catch {
+    return null
+  }
+}
+
 function parseSearchResults(payload: unknown): LRCLibSearchItem[] {
-  const rawList = Array.isArray(payload)
-    ? payload
-    : typeof payload === 'string'
-      ? (JSON.parse(payload) as unknown[])
-      : []
+  const parsed = safeParseJson<unknown>(payload)
+  const rawList = Array.isArray(parsed) ? parsed : []
 
   const results: LRCLibSearchItem[] = []
 
@@ -559,11 +565,8 @@ export default class LRCLIBLyrics {
 
       if (response?.statusCode === 200 && !response.error) {
         this.reportProxy(proxy, true, response.statusCode)
-        const directBody =
-          typeof response.body === 'string'
-            ? (JSON.parse(response.body) as JsonValue)
-            : (response.body as JsonValue)
-        const direct = parseSearchResults([directBody])[0]
+        const directBody = safeParseJson<JsonValue>(response.body)
+        const direct = directBody ? parseSearchResults([directBody])[0] : null
         if (direct) {
           const directResult = this.buildLyricsResult(direct)
           if (directResult.loadType === 'lyrics') return directResult

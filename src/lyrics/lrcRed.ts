@@ -25,8 +25,17 @@ const CLEAN_PATTERNS = [
   /VEVO$/i
 ] as const
 
-const cleanMetadata = (text: string): string => {
-  let result = text.trim()
+const safeParseJson = <T = unknown>(value: unknown): T | null => {
+  if (typeof value !== 'string') return value as T
+  try {
+    return JSON.parse(value) as T
+  } catch {
+    return null
+  }
+}
+
+const cleanMetadata = (text?: string): string => {
+  let result = (text ?? '').trim()
   for (const pattern of CLEAN_PATTERNS) {
     result = result.replace(pattern, '')
   }
@@ -207,12 +216,8 @@ export default class LrcRedLyrics {
           return { loadType: 'empty', data: {} }
         }
         this._reportProxy(proxy, true, search.statusCode ?? 200)
-        const payload = (
-          typeof search.body === 'string'
-            ? JSON.parse(search.body)
-            : search.body
-        ) as SearchPayload
-        const hits = payload.hits ?? []
+        const payload = safeParseJson<SearchPayload>(search.body)
+        const hits = payload?.hits ?? []
         const norm = (s: string | undefined) =>
           (s ?? '')
             .toLowerCase()
@@ -241,12 +246,8 @@ export default class LrcRedLyrics {
         return { loadType: 'empty', data: {} }
       }
       this._reportProxy(proxy, true, detailResponse.statusCode ?? 200)
-      const detail = (
-        typeof detailResponse.body === 'string'
-          ? JSON.parse(detailResponse.body)
-          : detailResponse.body
-      ) as Detail
-      if (!detail.files?.ttml) return { loadType: 'empty', data: {} }
+      const detail = safeParseJson<Detail>(detailResponse.body)
+      if (!detail?.files?.ttml) return { loadType: 'empty', data: {} }
       const lyricsResponse = await request(detail.files.ttml, pageUrl)
       if (
         lyricsResponse.error ||
