@@ -17,7 +17,6 @@ export type AdmissionOperation =
   | 'LOAD_LYRICS'
   | 'DECODE_TRACK'
   | 'ENCODE_TRACK'
-  | 'AI_MEANING'
   | 'SESSION_UPGRADE'
   | 'SESSION_UPDATE'
   | 'SESSION_PLAYERS_LIST'

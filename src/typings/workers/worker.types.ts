@@ -12,7 +12,6 @@ import type {
 } from '../playback/player.types.ts'
 import type {
   CredentialManager as CredentialManagerLike,
-  MeaningManager as MeaningManagerLike,
   RoutePlannerManager as RoutePlannerManagerLike,
   SourceInstance as SourceInstanceBase,
   SourceManager as SourceManagerBase,

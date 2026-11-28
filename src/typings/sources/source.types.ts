@@ -292,7 +292,7 @@ export interface UnifiedSearchPayload extends BaseTaskPayload {
 }
 
 /**
- * Payload for lyrics/meaning tasks
+ * Payload for lyrics tasks
  * @public
  */
 export interface LyricsPayload extends BaseTaskPayload {
@@ -755,19 +755,6 @@ export interface LyricsManager {
   loadFolder: () => Promise<void>
 }
 
-/**
- * Meanings manager interface (minimal)
- * @public
- */
-export interface MeaningManager {
-  /** Load song meaning/interpretation */
-  loadMeaning: (
-    track: { info: TrackInfo | TrackInfoExtended },
-    language?: string
-  ) => Promise<unknown>
-  /** Load meaning sources */
-  loadFolder: () => Promise<void>
-}
 
 /**
  * Credential manager interface (minimal)

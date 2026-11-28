@@ -181,7 +181,6 @@ export const config: NodelinkConfig = {
       '/loadtracks': 5,
       '/loadstream': 5,
       '/loadlyrics': 3,
-      '/meaning': 3,
       '/decodetracks': 2
     },
     defaultCost: 1,

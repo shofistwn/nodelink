@@ -86,7 +86,6 @@ const DEFAULT_CONFIG: AdmissionConfig = {
     LOAD_LYRICS: 3,
     DECODE_TRACK: 2,
     ENCODE_TRACK: 2,
-    AI_MEANING: 4,
     SESSION_UPGRADE: 5,
     SESSION_UPDATE: 2,
     SESSION_PLAYERS_LIST: 1,
@@ -1074,8 +1073,6 @@ export default class AdmissionManager {
         return 'LOAD_STREAM'
       case 'loadlyrics':
         return 'LOAD_LYRICS'
-      case 'meaning':
-        return 'AI_MEANING'
       case 'decodetrack':
       case 'decodetracks':
         return 'DECODE_TRACK'
@@ -1154,7 +1151,6 @@ export default class AdmissionManager {
       case 'LOAD_TRACKS':
       case 'LOAD_STREAM':
       case 'LOAD_LYRICS':
-      case 'AI_MEANING':
         return 'external_source'
       case 'SESSION_UPGRADE':
       case 'SESSION_UPDATE':
