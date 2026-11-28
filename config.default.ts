@@ -568,7 +568,7 @@ export const config: NodelinkConfig = {
     fallbackSource: 'lrclib',
     preferredSources: ['lrcRed', 'lrclib', 'youtube'],
     lrcRed: {
-      enabled: false
+      enabled: true
     },
     lrclib: {
       enabled: true
