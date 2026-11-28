@@ -9,7 +9,6 @@ services:
     container_name: nodelink_app
     ports:
       - "3000:3000"
-
     # volumes:
     #   - ./logs:/app/logs
     #   - ./.cache:/app/.cache
