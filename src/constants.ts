@@ -163,7 +163,6 @@ export const HLS_SEGMENT_DOWNLOAD_CONCURRENCY_LIMIT = 5
  * - **Player State Events**: PLAYER_UPDATE, PAUSE, SEEK, VOLUME_CHANGED, FILTERS_CHANGED
  * - **Player Lifecycle Events**: PLAYER_CREATED, PLAYER_DESTROYED
  * - **Mix Events**: MIX_STARTED, MIX_ENDED (for track mixing)
- * - **Special Events**: ETERNALBOX_INFO, ETERNALBOX_JUMP (for continuous playback)
  * - **Stream Events**: STREAM_METADATA (for live stream metadata updates)
  *
  * @example
@@ -217,10 +216,6 @@ export const GatewayEvents = {
   MIX_STARTED: 'MixStartedEvent',
   /** Track mixing ended */
   MIX_ENDED: 'MixEndedEvent',
-  /** EternalBox continuous playback info update */
-  ETERNALBOX_INFO: 'EternalBoxInfoEvent',
-  /** EternalBox jumped to different track in queue */
-  ETERNALBOX_JUMP: 'EternalBoxJumpEvent',
   /** Live stream metadata was updated */
   STREAM_METADATA: 'StreamMetadataEvent',
   /** Initial source health snapshot */

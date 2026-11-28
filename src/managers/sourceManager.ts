@@ -878,7 +878,7 @@ export default class SourcesManager implements SourceManagerLike {
         !isRecovering &&
         (track.sourceName === 'youtube' || track.sourceName === 'ytmusic')
       ) {
-        const hqSources = ['tidal', 'qobuz', 'applemusic', 'deezer']
+        const hqSources = ['applemusic', 'deezer']
         for (const source of hqSources) {
           const hqSource = this.sources.get(source)
           if (!hqSource || nextActiveSources.has(hqSource)) continue

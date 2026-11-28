@@ -27,7 +27,7 @@ export default class MonochromeLyrics {
             'https://api.monochrome.tf',
             'http://wolf.qqdl.site'
         ];
-        this.instances = (config.instances || defaultUrls).map((url) => ({
+        this.instances = (config?.instances || defaultUrls).map((url) => ({
             url: url.replace(/\/$/, ''),
             score: 100,
             lastFailure: 0,

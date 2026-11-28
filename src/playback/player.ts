@@ -1207,36 +1207,6 @@ export class Player {
       trackToEmit
     )
 
-    if (trackToEmit?.info?.sourceName === 'eternalbox') {
-      const info = trackToEmit.info
-      const pluginInfo = (trackToEmit.pluginInfo ?? {}) as {
-        spotify?: { url?: string }
-        analysisUrl?: string | null
-        streamUrl?: string | null
-        ogAudioSource?: string | null
-        service?: string | null
-        analysisSummary?: string | null
-      }
-      const spotify = pluginInfo.spotify
-      const links = {
-        jukeboxPage: info.uri,
-        analysisUrl: pluginInfo.analysisUrl || null,
-        streamUrl: pluginInfo.streamUrl || null,
-        ogAudioSource: pluginInfo.ogAudioSource || null,
-        spotifyUrl: spotify?.url || info.uri || null
-      }
-
-      this.emitEvent(GatewayEvents.ETERNALBOX_INFO, {
-        track: trackToEmit,
-        eternalbox: {
-          id: info.identifier,
-          service: pluginInfo.service || null,
-          analysisSummary: pluginInfo.analysisSummary || null,
-          spotify: pluginInfo.spotify || null,
-          links
-        }
-      })
-    }
 
     if (this.isLyricsSubscribed) {
       await this._loadLyrics()
@@ -1505,26 +1475,18 @@ export class Player {
         ).cancelSeekHandoff = () => cancelSeekHandoff()
       }
 
-      const eternalboxHandler = (data: unknown) => {
-        this.emitEvent(GatewayEvents.ETERNALBOX_JUMP, {
-          track: this.holoTrack || this.track,
-          eternalbox: data
-        })
-      }
       const icyHandler = (data: unknown) => {
         this.emitEvent(GatewayEvents.STREAM_METADATA, {
           track: this.holoTrack || this.track,
           stream: data
         })
       }
-      eventStream.on?.('eternalboxJump', eternalboxHandler)
       eventStream.on?.('icyMetadata', icyHandler)
 
       let listenersCleaned = false
       const cleanupListeners = () => {
         if (listenersCleaned) return
         listenersCleaned = true
-        eventStream.off?.('eternalboxJump', eternalboxHandler)
         eventStream.off?.('icyMetadata', icyHandler)
         profilerTap.off('data', profilerHandler)
         streamForResource.off('close', cleanupListeners)

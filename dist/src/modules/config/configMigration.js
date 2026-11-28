@@ -99,8 +99,7 @@ export function migrateConfig(oldConfig) {
         youtubeGl: 'sources.youtube.gl',
         soundcloudClientId: 'sources.soundcloud.clientId',
         applemusicMarket: 'sources.applemusic.market',
-        deezerMasterDecryptionKey: 'sources.deezer.masterDecryptionKey',
-        tidalToken: 'sources.tidal.token'
+        deezerMasterDecryptionKey: 'sources.deezer.masterDecryptionKey'
     };
     for (const [oldKey, newPath] of Object.entries(migrationMap)) {
         if (oldKey === newPath)

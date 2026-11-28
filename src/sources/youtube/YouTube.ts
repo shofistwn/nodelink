@@ -2649,33 +2649,8 @@ export default class YouTubeSource implements SourceVariantHandler {
     if (this.mirrorFallbackInFlight.has(key)) return null
 
     const blockedFallbackSources = new Set([
-      'amazonmusic',
-      'anghami',
       'applemusic',
-      'eternalbox',
-      'flowery',
-      'genius',
-      'google-tts',
-      'http',
-      'instagram',
-      'kwai',
-      'lastfm',
-      'lazypytts',
-      'letrasmus',
-      'local',
-      'pandora',
-      'pinterest',
-      'pipertts',
-      'reddit',
-      'rss',
-      'shazam',
-      'songlink',
-      'spotify',
-      'telegram',
-      'twitch',
-      'tumblr',
-      'twitter',
-      'vimeo'
+      'spotify'
     ])
 
     const configuredFallbackSources = Array.isArray(
@@ -2694,25 +2669,12 @@ export default class YouTubeSource implements SourceVariantHandler {
       ...configuredFallbackSources,
       ...defaultSources,
       'soundcloud',
-      'tidal',
-      'deezer',
-      'jiosaavn',
-      'qobuz',
-      'gaana',
-      'vkmusic',
-      'yandexmusic',
-      'audiomack',
-      'bandcamp',
-      'audius',
-      'mixcloud',
-      'bilibili',
-      'bluesky',
-      'nicovideo'
+      'deezer'
     ].filter((name, index, arr) => {
       const source = this.nodelink.sources?.getSource(name)
       const sourcesConfig = (opts.sources ?? {}) as Record<
         string,
-        { enabled?: boolean; hifiApis?: string[] } | undefined
+        { enabled?: boolean } | undefined
       >
       return (
         typeof name === 'string' &&
@@ -2721,10 +2683,6 @@ export default class YouTubeSource implements SourceVariantHandler {
         !['youtube', 'ytmusic'].includes(name) &&
         !blockedFallbackSources.has(name) &&
         sourcesConfig[name]?.enabled &&
-        (name !== 'tidal' ||
-          sourcesConfig.tidal?.hifiApis?.some((api) =>
-            /^https?:\/\//i.test(api)
-          )) &&
         source &&
         !!source.search &&
         !!source.getTrackUrl

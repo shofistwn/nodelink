@@ -8,7 +8,7 @@ import type {
 import type {
   InstanceHealth,
   MonochromeLyricsResponse
-} from '../typings/sources/monochrome.types.ts'
+} from '../typings/lyrics/monochrome.types.ts'
 import { logger, makeRequest } from '../utils.ts'
 
 /**
@@ -33,7 +33,7 @@ export default class MonochromeLyrics implements LyricsSourceInstance {
   constructor(nodelink: LyricsManagerContext) {
     this.nodelink = nodelink
     const sources = nodelink.options.sources
-    const config = sources.monochrome
+    const config = sources.monochrome as { instances?: string[] } | undefined
 
     const defaultUrls = [
       'https://eu-central.monochrome.tf',
@@ -43,7 +43,7 @@ export default class MonochromeLyrics implements LyricsSourceInstance {
       'http://wolf.qqdl.site'
     ]
 
-    this.instances = (config.instances || defaultUrls).map((url) => ({
+    this.instances = (config?.instances || defaultUrls).map((url) => ({
       url: url.replace(/\/$/, ''),
       score: 100,
       lastFailure: 0,
