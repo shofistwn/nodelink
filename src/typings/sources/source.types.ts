@@ -242,7 +242,6 @@ export type TaskType =
   | 'search'
   | 'unifiedSearch'
   | 'loadLyrics'
-  | 'loadMeaning'
   | 'loadChapters'
   | 'loadStream'
   | 'loadLiveChat'
@@ -651,8 +650,6 @@ export interface WorkerNodeLink {
   sources?: SourceManager
   /** Lyrics manager instance */
   lyrics?: LyricsManager
-  /** Meanings manager instance */
-  meanings?: MeaningManager
   /** Credential manager instance */
   credentialManager?: CredentialManager
   /** Track cache manager instance */

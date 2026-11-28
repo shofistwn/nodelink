@@ -114,7 +114,6 @@ const streamLifecycle = {
 const PARALLEL_COMMANDS = new Set([
     'loadTracks',
     'loadLyrics',
-    'loadMeaning',
     'loadChapters',
     'getSources',
     'getTrackUrl',
@@ -1149,7 +1148,6 @@ function sendCommandError(requestId, error) {
     return false;
 }
 let lyricsManagerPromise = null;
-let meaningManagerPromise = null;
 const getLyricsManager = async () => {
     if (!lyricsManagerPromise) {
         lyricsManagerPromise = import('../managers/lyricsManager.js').then(async (module) => {
@@ -1161,17 +1159,6 @@ const getLyricsManager = async () => {
     }
     return lyricsManagerPromise;
 };
-const getMeaningManager = async () => {
-    if (!meaningManagerPromise) {
-        meaningManagerPromise = import('../managers/meaningManager.js').then(async (module) => {
-            const manager = new module.default(nodelink);
-            await manager.loadFolder();
-            nodelink.meanings = manager;
-            return manager;
-        });
-    }
-    return meaningManagerPromise;
-};
 const nodelink = {
     options: config,
     logger,
@@ -1181,7 +1168,6 @@ const nodelink = {
     trackCacheManager: null,
     sources: null,
     lyrics: null,
-    meanings: null,
     routePlanner: null,
     connectionManager: null,
     pluginManager: null,
@@ -1214,7 +1200,6 @@ const nodelink = {
         logger('info', 'Worker', 'Registered custom audio interceptor');
     },
     getLyricsManager,
-    getMeaningManager
 };
 const createdVoiceRelay = createVoiceRelay({
     enabled: config.playback.voiceReceive?.enabled,
@@ -1794,18 +1779,6 @@ async function processQueue(queueKey) {
                 };
                 const lyrics = await getLyricsManager();
                 result = await lyrics.loadLyrics({ info: trackInfo }, language, undefined, source, type, format);
-                break;
-            }
-            case 'loadMeaning': {
-                const { decodedTrackInfo, language } = (payload ?? {});
-                const trackInfo = {
-                    ...decodedTrackInfo,
-                    artworkUrl: decodedTrackInfo.artworkUrl ?? null,
-                    isrc: decodedTrackInfo.isrc ?? null,
-                    uri: decodedTrackInfo.uri
-                };
-                const meanings = await getMeaningManager();
-                result = await meanings.loadMeaning({ info: trackInfo }, language);
                 break;
             }
             case 'loadChapters': {

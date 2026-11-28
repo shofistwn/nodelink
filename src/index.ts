@@ -29,7 +29,6 @@ import type ConnectionManager from './managers/connectionManager.ts'
 import type CredentialManager from './managers/credentialManager.ts'
 import DosProtectionManager from './managers/dosProtectionManager.ts'
 import type LyricsManager from './managers/lyricsManager.ts'
-import type MeaningManager from './managers/meaningManager.ts'
 import PluginManager from './managers/pluginManager.ts'
 import RateLimitManager from './managers/rateLimitManager.ts'
 import RoutePlannerManager from './managers/routePlannerManager.ts'
@@ -46,7 +45,6 @@ import {
   getConnectionManagerClass,
   getCredentialManagerClass,
   getLyricsManagerClass,
-  getMeaningManagerClass,
   getPlayerManagerClass,
   getRequestHandler,
   getSourcesManagerClass,
@@ -123,7 +121,6 @@ class NodelinkServer extends EventEmitter {
   sources: SourcesManager | null
   readonly sourceHealthManager: SourceHealthManager
   lyrics: LyricsManager | null
-  meanings: MeaningManager | null
 
   constructor(
     options: NodelinkConfig,
@@ -186,7 +183,6 @@ class NodelinkServer extends EventEmitter {
     this.workerManager = null
     this.sources = null
     this.lyrics = null
-    this.meanings = null
 
     memoryTrace('constructor:end')
   }
@@ -288,20 +284,17 @@ class NodelinkServer extends EventEmitter {
         await this.pluginManager.load('worker')
       }
 
-      const [SourcesManagerClass, LyricsManagerClass, MeaningManagerClass] =
+      const [SourcesManagerClass, LyricsManagerClass] =
         await Promise.all([
           getSourcesManagerClass(),
-          getLyricsManagerClass(),
-          getMeaningManagerClass()
+          getLyricsManagerClass()
         ])
 
       const sources = new SourcesManagerClass(this)
       const lyrics = new LyricsManagerClass(this)
-      const meanings = new MeaningManagerClass(this)
 
       this.sources = sources
       this.lyrics = lyrics
-      this.meanings = meanings
 
       await sources.loadFolder()
       if (!cluster.isWorker || cluster.worker?.id === 1) {
@@ -311,7 +304,6 @@ class NodelinkServer extends EventEmitter {
         )
       }
       await lyrics.loadFolder()
-      await meanings.loadFolder()
     }
   }
 

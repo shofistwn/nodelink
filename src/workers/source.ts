@@ -817,12 +817,8 @@ if (isMainThread) {
   type LyricsManagerType = InstanceType<
     typeof import('../managers/lyricsManager.ts').default
   >
-  type MeaningManagerType = InstanceType<
-    typeof import('../managers/meaningManager.ts').default
-  >
 
   let lyricsManagerPromise: Promise<LyricsManagerType> | null = null
-  let meaningManagerPromise: Promise<MeaningManagerType> | null = null
 
   const getLyricsManager = async (): Promise<LyricsManagerType> => {
     if (!lyricsManagerPromise) {
@@ -838,24 +834,8 @@ if (isMainThread) {
     return lyricsManagerPromise
   }
 
-  const getMeaningManager = async (): Promise<MeaningManagerType> => {
-    if (!meaningManagerPromise) {
-      meaningManagerPromise = import('../managers/meaningManager.ts').then(
-        async (module) => {
-          const manager = new module.default(nodelink)
-          await manager.loadFolder()
-          nodelink.meanings = manager as unknown as WorkerNodeLink['meanings']
-          return manager
-        }
-      )
-    }
-    return meaningManagerPromise
-  }
-
   nodelink.getLyricsManager =
     getLyricsManager as unknown as WorkerNodeLink['getLyricsManager']
-  nodelink.getMeaningManager =
-    getMeaningManager as unknown as WorkerNodeLink['getMeaningManager']
 
   /**
    * Active live chat sessions (session ID -> active flag)
@@ -1666,17 +1646,6 @@ if (isMainThread) {
             (payload as { source?: string }).source,
             (payload as { type?: 'lyrics' | 'onlyCaptions' }).type,
             (payload as { format?: 'synced' | 'plain' }).format
-          )
-          break
-        }
-        case 'loadMeaning': {
-          const meanings = await getMeaningManager()
-          result = await meanings.loadMeaning(
-            {
-              info: (payload as { decodedTrackInfo: TrackInfo })
-                .decodedTrackInfo
-            },
-            (payload as { language?: string }).language
           )
           break
         }

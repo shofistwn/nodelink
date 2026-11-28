@@ -16,5 +16,4 @@ const getTrackCacheManagerClass = lazyImport(() => import('../managers/trackCach
 const getConnectionManagerClass = lazyImport(() => import('../managers/connectionManager.js'));
 const getSourcesManagerClass = lazyImport(() => import('../managers/sourceManager.js'));
 const getLyricsManagerClass = lazyImport(() => import('../managers/lyricsManager.js'));
-const getMeaningManagerClass = lazyImport(() => import('../managers/meaningManager.js'));
-export { getConnectionManagerClass, getCredentialManagerClass, getLyricsManagerClass, getMeaningManagerClass, getPlayerManagerClass, getRequestHandler, getSourcesManagerClass, getSourceWorkerManagerClass, getTrackCacheManagerClass, getWorkerManagerClass, lazyImport };
+export { getConnectionManagerClass, getCredentialManagerClass, getLyricsManagerClass, getPlayerManagerClass, getRequestHandler, getSourcesManagerClass, getSourceWorkerManagerClass, getTrackCacheManagerClass, getWorkerManagerClass, lazyImport };

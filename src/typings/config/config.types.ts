@@ -847,11 +847,6 @@ export interface NodelinkConfig {
     [source: string]: unknown
   }
 
-  /** track meaning providers. */
-  meanings: {
-    [key: string]: FeatureToggle | undefined
-  }
-
   /** scraper metrics endpoint. */
   metrics: {
     enabled: boolean

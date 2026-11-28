@@ -78,7 +78,6 @@ export interface WorkerNodeLink
   trackCacheManager: TrackCacheManagerLike
   sources: SourceManagerBase
   lyrics: WorkerLyricsManager | null
-  meanings: MeaningManagerLike | null
   routePlanner: RoutePlannerManagerLike
   connectionManager: ConnectionManagerLike
   pluginManager: import('../../managers/pluginManager.ts').default
@@ -88,7 +87,6 @@ export interface WorkerNodeLink
   registerFilter: (name: string, filter: unknown) => void
   registerAudioInterceptor: (fn: AudioInterceptor) => void
   getLyricsManager: () => Promise<WorkerLyricsManager>
-  getMeaningManager: () => Promise<MeaningManagerLike>
   [key: string]: unknown
 }
 

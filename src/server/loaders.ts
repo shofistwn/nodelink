@@ -35,15 +35,11 @@ const getSourcesManagerClass = lazyImport(
 const getLyricsManagerClass = lazyImport(
   () => import('../managers/lyricsManager.ts')
 )
-const getMeaningManagerClass = lazyImport(
-  () => import('../managers/meaningManager.ts')
-)
 
 export {
   getConnectionManagerClass,
   getCredentialManagerClass,
   getLyricsManagerClass,
-  getMeaningManagerClass,
   getPlayerManagerClass,
   getRequestHandler,
   getSourcesManagerClass,

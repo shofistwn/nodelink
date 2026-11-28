@@ -604,7 +604,6 @@ else {
     await nodelink.trackCacheManager.load();
     await nodelink.sources.loadFolder();
     let lyricsManagerPromise = null;
-    let meaningManagerPromise = null;
     const getLyricsManager = async () => {
         if (!lyricsManagerPromise) {
             lyricsManagerPromise = import('../managers/lyricsManager.js').then(async (module) => {
@@ -616,21 +615,8 @@ else {
         }
         return lyricsManagerPromise;
     };
-    const getMeaningManager = async () => {
-        if (!meaningManagerPromise) {
-            meaningManagerPromise = import('../managers/meaningManager.js').then(async (module) => {
-                const manager = new module.default(nodelink);
-                await manager.loadFolder();
-                nodelink.meanings = manager;
-                return manager;
-            });
-        }
-        return meaningManagerPromise;
-    };
     nodelink.getLyricsManager =
         getLyricsManager;
-    nodelink.getMeaningManager =
-        getMeaningManager;
     /**
      * Active live chat sessions (session ID -> active flag)
      * @internal
@@ -1206,14 +1192,6 @@ else {
                         info: payload
                             .decodedTrackInfo
                     }, payload.language, undefined, payload.source, payload.type, payload.format);
-                    break;
-                }
-                case 'loadMeaning': {
-                    const meanings = await getMeaningManager();
-                    result = await meanings.loadMeaning({
-                        info: payload
-                            .decodedTrackInfo
-                    }, payload.language);
                     break;
                 }
                 case 'loadChapters':

@@ -557,14 +557,6 @@ export const config = {
             enabled: true
         }
     },
-    meanings: {
-        letrasmus: {
-            enabled: true
-        },
-        wikipedia: {
-            enabled: true
-        }
-    },
     metrics: {
         enabled: true,
         authorization: {

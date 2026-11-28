@@ -19,7 +19,7 @@ import SourceHealthManager from './managers/sourceHealthManager.js';
 import StatsManager from './managers/statsManager.js';
 import { cleanupBunServer, createBunServer } from './server/bunServer.js';
 import { createHttpServer, listenHttpServer } from './server/httpServer.js';
-import { getConnectionManagerClass, getCredentialManagerClass, getLyricsManagerClass, getMeaningManagerClass, getPlayerManagerClass, getRequestHandler, getSourcesManagerClass, getSourceWorkerManagerClass, getTrackCacheManagerClass, getWorkerManagerClass } from './server/loaders.js';
+import { getConnectionManagerClass, getCredentialManagerClass, getLyricsManagerClass, getPlayerManagerClass, getRequestHandler, getSourcesManagerClass, getSourceWorkerManagerClass, getTrackCacheManagerClass, getWorkerManagerClass } from './server/loaders.js';
 import { startHeartbeat, startServerMonitor, stopHeartbeat, stopServerMonitor } from './server/serverMonitor.js';
 import { cleanupWebSocketServer, setupWebSocketEvents } from './server/wsRouter.js';
 import { handleYouTubeOAuthCLI } from './sources/youtube/OAuth.js';
@@ -53,7 +53,6 @@ class NodelinkServer extends EventEmitter {
     sources;
     sourceHealthManager;
     lyrics;
-    meanings;
     constructor(options, PlayerManagerClass) {
         super();
         if (!options || Object.keys(options).length === 0) {
@@ -105,7 +104,6 @@ class NodelinkServer extends EventEmitter {
         this.workerManager = null;
         this.sources = null;
         this.lyrics = null;
-        this.meanings = null;
         memoryTrace('constructor:end');
     }
     async start(options = {}) {
@@ -176,23 +174,19 @@ class NodelinkServer extends EventEmitter {
             if (!isClusterPrimary) {
                 await this.pluginManager.load('worker');
             }
-            const [SourcesManagerClass, LyricsManagerClass, MeaningManagerClass] = await Promise.all([
+            const [SourcesManagerClass, LyricsManagerClass] = await Promise.all([
                 getSourcesManagerClass(),
-                getLyricsManagerClass(),
-                getMeaningManagerClass()
+                getLyricsManagerClass()
             ]);
             const sources = new SourcesManagerClass(this);
             const lyrics = new LyricsManagerClass(this);
-            const meanings = new MeaningManagerClass(this);
             this.sources = sources;
             this.lyrics = lyrics;
-            this.meanings = meanings;
             await sources.loadFolder();
             if (!cluster.isWorker || cluster.worker?.id === 1) {
                 this.sourceHealthManager.setProbeRunner((sourceName) => sources.runHealthProbe(sourceName), sources.getHealthProbeSources());
             }
             await lyrics.loadFolder();
-            await meanings.loadFolder();
         }
     }
     _startServer(options) {

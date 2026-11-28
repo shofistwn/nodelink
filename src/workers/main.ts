@@ -13,7 +13,6 @@ import { GatewayEvents } from '../constants.ts'
 import ConnectionManager from '../managers/connectionManager.ts'
 import CredentialManager from '../managers/credentialManager.ts'
 import type LyricsManager from '../managers/lyricsManager.ts'
-import type MeaningManager from '../managers/meaningManager.ts'
 import PluginManager from '../managers/pluginManager.ts'
 import RoutePlannerManager from '../managers/routePlannerManager.ts'
 import SourceManager from '../managers/sourceManager.ts'
@@ -202,7 +201,6 @@ const streamLifecycle = {
 const PARALLEL_COMMANDS = new Set([
   'loadTracks',
   'loadLyrics',
-  'loadMeaning',
   'loadChapters',
   'getSources',
   'getTrackUrl',
@@ -1606,8 +1604,6 @@ function sendCommandError(requestId: string, error: unknown): boolean {
 }
 
 let lyricsManagerPromise: Promise<LyricsManager> | null = null
-let meaningManagerPromise: Promise<MeaningManager> | null = null
-
 const getLyricsManager = async (): Promise<LyricsManager> => {
   if (!lyricsManagerPromise) {
     lyricsManagerPromise = import('../managers/lyricsManager.ts').then(
@@ -1622,20 +1618,6 @@ const getLyricsManager = async (): Promise<LyricsManager> => {
   return lyricsManagerPromise
 }
 
-const getMeaningManager = async (): Promise<MeaningManager> => {
-  if (!meaningManagerPromise) {
-    meaningManagerPromise = import('../managers/meaningManager.ts').then(
-      async (module) => {
-        const manager = new module.default(nodelink)
-        await manager.loadFolder()
-        nodelink.meanings = manager as unknown as WorkerNodeLink['meanings']
-        return manager
-      }
-    )
-  }
-  return meaningManagerPromise
-}
-
 const nodelink: WorkerNodeLink = {
   options: config as WorkerNodeLink['options'],
   logger,
@@ -1645,7 +1627,6 @@ const nodelink: WorkerNodeLink = {
   trackCacheManager: null as unknown as TrackCacheManager,
   sources: null as unknown as SourceManager,
   lyrics: null as unknown as LyricsManager,
-  meanings: null as unknown as MeaningManager,
   routePlanner: null as unknown as RoutePlannerManagerLike,
   connectionManager: null as unknown as ConnectionManager,
   pluginManager: null as unknown as PluginManager,
@@ -1681,7 +1662,6 @@ const nodelink: WorkerNodeLink = {
     logger('info', 'Worker', 'Registered custom audio interceptor')
   },
   getLyricsManager,
-  getMeaningManager
 } as unknown as WorkerNodeLink
 
 const createdVoiceRelay = createVoiceRelay({
@@ -2454,21 +2434,6 @@ async function processQueue(queueKey: string): Promise<void> {
           type,
           format
         )
-        break
-      }
-      case 'loadMeaning': {
-        const { decodedTrackInfo, language } = (payload ?? {}) as {
-          decodedTrackInfo: TrackInfo
-          language?: string
-        }
-        const trackInfo: TrackInfoExtended = {
-          ...decodedTrackInfo,
-          artworkUrl: decodedTrackInfo.artworkUrl ?? null,
-          isrc: decodedTrackInfo.isrc ?? null,
-          uri: decodedTrackInfo.uri
-        }
-        const meanings = await getMeaningManager()
-        result = await meanings.loadMeaning({ info: trackInfo }, language)
         break
       }
 

@@ -46,7 +46,6 @@ type SourceTaskType =
   | 'search'
   | 'unifiedSearch'
   | 'loadLyrics'
-  | 'loadMeaning'
   | 'loadChapters'
   | 'loadStream'
   | 'loadLiveChat'

@@ -579,14 +579,6 @@ export const config: NodelinkConfig = {
     }
   },
 
-  meanings: {
-    letrasmus: {
-      enabled: true
-    },
-    wikipedia: {
-      enabled: true
-    }
-  },
 
   metrics: {
     enabled: true,

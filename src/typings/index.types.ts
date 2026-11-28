@@ -1276,10 +1276,6 @@ export interface NodelinkServer {
    */
   lyrics: import('../managers/lyricsManager.ts').default | null
 
-  /**
-   * Meanings manager
-   */
-  meanings?: import('../managers/meaningManager.ts').default | null
 
   /**
    * Voice relay instance
