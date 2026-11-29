@@ -1,0 +1,52 @@
+name: Sync Upstream
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_branch:
+        description: 'Upstream branch to sync from'
+        required: true
+        default: 'dev'
+      target_branch:
+        description: 'Target branch to sync into'
+        required: true
+        default: 'main'
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync with Upstream
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.target_branch || 'main' }}
+          fetch-depth: 0
+
+      - name: Sync upstream changes
+        id: sync
+        uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.1
+        with:
+          upstream_sync_repo: PerformanC/NodeLink
+          upstream_sync_branch: ${{ github.event.inputs.upstream_branch || 'dev' }}
+          target_sync_branch: ${{ github.event.inputs.target_branch || 'main' }}
+          target_repo_token: ${{ secrets.GITHUB_TOKEN }}
+          git_pull_args: --ff-only
+
+      - name: Report result
+        run: |
+          if [ "${{ steps.sync.outputs.has_new_commits }}" = "true" ]; then
+            echo "Synced new commits from upstream."
+          else
+            echo "No new commits, already up to date."
+          fi
