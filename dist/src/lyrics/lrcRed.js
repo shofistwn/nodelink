@@ -78,6 +78,8 @@ export default class LrcRedLyrics {
             const parts = raw.split(':').map(Number);
             if (parts.some((part) => !Number.isFinite(part)))
                 return null;
+            if (parts.length === 1 && parts[0] !== undefined)
+                return Math.round(parts[0] * 1000);
             const [hoursOrMinutes, minutesOrSeconds, seconds] = parts;
             if (parts.length === 2 &&
                 hoursOrMinutes !== undefined &&
@@ -111,8 +113,10 @@ export default class LrcRedLyrics {
                     stanzas.push(currentStanza.join('\n'));
                     currentStanza = [];
                 }
-                const songPart = token[1].match(/\b(?:itunes|lrc):songPart=["']([^"']+)["']/i)?.[1];
-                sectionStack.push(songPart?.trim() || undefined);
+                if (!token[1].trimEnd().endsWith('/')) {
+                    const songPart = token[1].match(/\b(?:itunes|lrc):songPart=["']([^"']+)["']/i)?.[1];
+                    sectionStack.push(songPart?.trim() || undefined);
+                }
                 token = tokens.exec(ttml);
                 continue;
             }
@@ -126,7 +130,7 @@ export default class LrcRedLyrics {
             const words = [];
             let text = '';
             let cursor = 0;
-            const spans = /<span\b([^>]*)>([\s\S]*?)<\/span>/gi;
+            const spans = /<span\b([^>]*)>([^<]+)<\/span>/gi;
             let span = spans.exec(body);
             while (span) {
                 text += decode(body.slice(cursor, span.index).replace(/<[^>]+>/g, ''));

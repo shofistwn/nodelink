@@ -450,7 +450,7 @@ export default class LRCLIBLyrics {
     )
     if (exactTrack) return exactTrack
 
-    return results[0] ?? null
+    return results.find((item) => !item.instrumental) ?? results[0] ?? null
   }
 
   /**

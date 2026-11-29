@@ -454,6 +454,30 @@ test("lyrics providers - static text and stanza extraction", async (t) => {
     assert.equal(parsed.lines[2].section, "Chorus")
   })
 
+  await t.test("LrcRedLyrics parses bare seconds and nested background spans", () => {
+    const provider = new LrcRedLyrics({ options: {} } as any)
+    const ttml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata" xmlns:lrc="https://lrc.red/ns">
+<body>
+<div begin="5.752" end="10.500" lrc:songPart="Verse">
+  <p begin="5.752" end="8.000">
+    <span begin="5.752" end="6.500">Take</span>
+    <span ttm:role="x-bg"><span begin="6.500" end="8.000">(me)</span></span>
+  </p>
+</div>
+</body>
+</tt>`
+
+    const parsed = (provider as any)._parseTtml(ttml)
+    assert.equal(parsed.lines.length, 1)
+    assert.equal(parsed.lines[0].time, 5752)
+    assert.equal(parsed.lines[0].duration, 2248)
+    assert.equal(parsed.lines[0].words?.length, 2)
+    assert.equal(parsed.lines[0].words?.[0]?.text, "Take")
+    assert.equal(parsed.lines[0].words?.[0]?.time, 5752)
+    assert.equal(parsed.lines[0].words?.[1]?.text, "(me)")
+    assert.equal(parsed.lines[0].words?.[1]?.time, 6500)
+  })
+
   await t.test("LRCLIBLyrics extracts plainLyrics as static text with natural stanzas", () => {
     const provider = new LRCLIBLyrics({ options: {} } as any)
     const result = (provider as any).buildLyricsResult({

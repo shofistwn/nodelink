@@ -296,7 +296,7 @@ export default class LRCLIBLyrics {
             !item.instrumental);
         if (exactTrack)
             return exactTrack;
-        return results[0] ?? null;
+        return results.find((item) => !item.instrumental) ?? results[0] ?? null;
     }
     /**
      * Converts a resolved search item into a standard lyrics result payload.
