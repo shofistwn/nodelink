@@ -465,6 +465,7 @@ export interface LyricsManagerLike {
     loadType: 'lyrics'
     data: {
       provider: string
+      text?: string
       lines: Array<{
         time: number
         duration?: number

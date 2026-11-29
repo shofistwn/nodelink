@@ -457,10 +457,11 @@ export default class LRCLIBLyrics {
    * Converts a resolved search item into a standard lyrics result payload.
    *
    * @param match - Chosen LRCLIB search item.
-   * @param format - Requested output format (synced or plain).
    * @returns Lyrics result or an empty payload when the item has no lyrics.
    */
   private buildLyricsResult(match: LRCLibSearchItem): LyricsResult {
+    const plainText = match.plainLyrics?.trim() || undefined
+
     if (match.syncedLyrics) {
       const lines = this.parseLrc(match.syncedLyrics)
 
@@ -470,7 +471,8 @@ export default class LRCLIBLyrics {
           data: {
             name: match.trackName,
             synced: true,
-            lines
+            lines,
+            ...(plainText ? { text: plainText } : {})
           }
         }
       }
@@ -485,7 +487,8 @@ export default class LRCLIBLyrics {
           data: {
             name: match.trackName,
             synced: false,
-            lines
+            lines,
+            ...(plainText ? { text: plainText } : {})
           }
         }
       }

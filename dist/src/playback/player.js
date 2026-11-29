@@ -2828,7 +2828,7 @@ export class Player {
             const payload = {
                 sourceName: this.track.info.sourceName,
                 provider: lyricsData.data?.provider,
-                text: rawLines.map((l) => l.text).join('\n'),
+                text: lyricsData.data?.text ?? rawLines.map((l) => l.text).join('\n'),
                 lines,
                 plugin: {}
             };

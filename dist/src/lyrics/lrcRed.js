@@ -91,13 +91,38 @@ export default class LrcRedLyrics {
             return null;
         };
         const lines = [];
-        const paragraphs = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
-        let paragraph = paragraphs.exec(ttml);
-        while (paragraph) {
-            const attrs = paragraph[1] ?? '';
-            const body = paragraph[2] ?? '';
-            const start = timeMs(attrs.match(/\bbegin=["']([^"']+)["']/i)?.[1]) ?? 0;
-            const end = timeMs(attrs.match(/\bend=["']([^"']+)["']/i)?.[1]);
+        const stanzas = [];
+        let currentStanza = [];
+        const sectionStack = [];
+        const tokens = /<div\b([^>]*)>|<\/div>|<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+        let token = tokens.exec(ttml);
+        while (token) {
+            if (token[0].startsWith('</div')) {
+                sectionStack.pop();
+                if (currentStanza.length > 0) {
+                    stanzas.push(currentStanza.join('\n'));
+                    currentStanza = [];
+                }
+                token = tokens.exec(ttml);
+                continue;
+            }
+            if (token[1] !== undefined && token[2] === undefined) {
+                if (currentStanza.length > 0) {
+                    stanzas.push(currentStanza.join('\n'));
+                    currentStanza = [];
+                }
+                const songPart = token[1].match(/\b(?:itunes|lrc):songPart=["']([^"']+)["']/i)?.[1];
+                sectionStack.push(songPart?.trim() || undefined);
+                token = tokens.exec(ttml);
+                continue;
+            }
+            const attrs = token[2] ?? '';
+            const body = token[3] ?? '';
+            const start = timeMs(attrs.match(/\bbegin=['"]([^'"]+)['"]/i)?.[1]) ?? 0;
+            const end = timeMs(attrs.match(/\bend=['"]([^'"]+)['"]/i)?.[1]);
+            const section = attrs.match(/\b(?:itunes|lrc):songPart=["']([^"']+)["']/i)?.[1]?.trim() ||
+                [...sectionStack].reverse().find(Boolean);
+            const isBackground = /\bttm:role=["']x-bg["']/i.test(attrs);
             const words = [];
             let text = '';
             let cursor = 0;
@@ -108,8 +133,8 @@ export default class LrcRedLyrics {
                 const rawWord = decode((span[2] ?? '').replace(/<[^>]+>/g, ''));
                 const wordText = rawWord.trim();
                 const spanAttrs = span[1] ?? '';
-                const wordStart = timeMs(spanAttrs.match(/\bbegin=["']([^"']+)["']/i)?.[1]);
-                const wordEnd = timeMs(spanAttrs.match(/\bend=["']([^"']+)["']/i)?.[1]);
+                const wordStart = timeMs(spanAttrs.match(/\bbegin=['"]([^'"]+)['"]/i)?.[1]);
+                const wordEnd = timeMs(spanAttrs.match(/\bend=['"]([^'"]+)['"]/i)?.[1]);
                 if (wordText) {
                     text += rawWord;
                     if (wordStart !== null)
@@ -124,16 +149,25 @@ export default class LrcRedLyrics {
             }
             text += decode(body.slice(cursor).replace(/<[^>]+>/g, ''));
             text = text.replace(/\s+/g, ' ').trim();
-            if (text)
+            if (text) {
                 lines.push({
                     text,
                     time: start,
                     duration: end === null ? 0 : Math.max(0, end - start),
-                    ...(words.length ? { words } : {})
+                    ...(words.length ? { words } : {}),
+                    ...(section ? { section } : {}),
+                    ...(isBackground ? { isBackground: true } : {})
                 });
-            paragraph = paragraphs.exec(ttml);
+                currentStanza.push(text);
+            }
+            token = tokens.exec(ttml);
         }
-        return lines.sort((left, right) => left.time - right.time);
+        if (currentStanza.length > 0) {
+            stanzas.push(currentStanza.join('\n'));
+        }
+        const sortedLines = lines.sort((left, right) => left.time - right.time);
+        const text = stanzas.length > 0 ? stanzas.join('\n\n') : undefined;
+        return { lines: sortedLines, text };
     }
     async setup() {
         return true;
@@ -200,7 +234,7 @@ export default class LrcRedLyrics {
                 return { loadType: 'empty', data: {} };
             }
             this._reportProxy(proxy, true, lyricsResponse.statusCode ?? 200);
-            const lines = this._parseTtml(lyricsResponse.body);
+            const { lines, text } = this._parseTtml(lyricsResponse.body);
             if (!lines.length)
                 return { loadType: 'empty', data: {} };
             return {
@@ -209,6 +243,7 @@ export default class LrcRedLyrics {
                     name: detail.title ?? track.title,
                     synced: true,
                     lines,
+                    ...(text ? { text } : {}),
                     attribution: {
                         name: 'lrc.red',
                         url: detail.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`

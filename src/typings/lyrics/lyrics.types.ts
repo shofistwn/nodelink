@@ -24,6 +24,7 @@ export interface LyricsResultData {
   name?: string
   synced?: boolean
   lines?: LyricsLine[]
+  text?: string
   provider?: string
   attribution?: {
     name: string

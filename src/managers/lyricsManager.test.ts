@@ -1,3 +1,5 @@
+import LrcRedLyrics from "../lyrics/lrcRed.ts"
+import LRCLIBLyrics from "../lyrics/lrclib.ts"
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getLoadLyricsRuntime, getTypeFromQuery } from '../api/loadLyrics.ts'
@@ -388,5 +390,96 @@ test('loadLyrics - getLoadLyricsRuntime contract validation', async (t) => {
       lyrics: null
     } as any)
     assert.equal(runtime, null)
+  })
+})
+
+test('loadLyrics - static text field preservation from provider', async (t) => {
+  await t.test('preserves provider-supplied data.text with natural stanzas', async () => {
+    const manager = new LyricsManager(createMockContext())
+    const providerText = 'Line 1\nLine 2\n\nLine 3\nLine 4'
+    manager.lyricsSources.set(
+      'mock',
+      createMockSource({
+        loadType: 'lyrics',
+        data: {
+          name: 'Test Song',
+          synced: true,
+          lines: [
+            { text: 'Line 1', time: 1000, duration: 2000 },
+            { text: 'Line 2', time: 3000, duration: 2000 },
+            { text: 'Line 3', time: 5000, duration: 2000 },
+            { text: 'Line 4', time: 7000, duration: 2000 }
+          ],
+          text: providerText
+        }
+      })
+    )
+
+    const result = await manager.loadLyrics({
+      info: {
+        title: 'Test Song',
+        author: 'Test Artist',
+        sourceName: 'spotify',
+        uri: 'spotify:track:test'
+      }
+    })
+
+    assert.equal(result.loadType, 'lyrics')
+    if (result.loadType === 'lyrics') {
+      assert.equal(result.data.text, providerText)
+    }
+  })
+})
+
+test("lyrics providers - static text and stanza extraction", async (t) => {
+  await t.test("LrcRedLyrics parses TTML stanzas and sections directly from provider markup", () => {
+    const provider = new LrcRedLyrics({ options: {} } as any)
+    const ttml = `<tt xmlns="http://www.w3.org/ns/ttml" xmlns:lrc="https://lrc.red/ns">
+<body>
+<div begin="00:01.000" end="00:05.000" lrc:songPart="Verse">
+  <p begin="00:01.000" end="00:03.000"><span>Line 1</span></p>
+  <p begin="00:03.000" end="00:05.000"><span>Line 2</span></p>
+</div>
+<div begin="00:06.000" end="00:10.000" lrc:songPart="Chorus">
+  <p begin="00:06.000" end="00:08.000"><span>Line 3</span></p>
+  <p begin="00:08.000" end="00:10.000"><span>Line 4</span></p>
+</div>
+</body>
+</tt>`
+
+    const parsed = (provider as any)._parseTtml(ttml)
+    assert.equal(parsed.text, "Line 1\nLine 2\n\nLine 3\nLine 4")
+    assert.equal(parsed.lines.length, 4)
+    assert.equal(parsed.lines[0].section, "Verse")
+    assert.equal(parsed.lines[2].section, "Chorus")
+  })
+
+  await t.test("LRCLIBLyrics extracts plainLyrics as static text with natural stanzas", () => {
+    const provider = new LRCLIBLyrics({ options: {} } as any)
+    const result = (provider as any).buildLyricsResult({
+      id: 123,
+      trackName: "Song",
+      artistName: "Artist",
+      instrumental: false,
+      syncedLyrics: "[00:01.00] Line 1\n[00:03.00] Line 2",
+      plainLyrics: "Line 1\nLine 2\n\nLine 3\nLine 4"
+    })
+
+    assert.equal(result.loadType, "lyrics")
+    assert.equal(result.data.text, "Line 1\nLine 2\n\nLine 3\nLine 4")
+  })
+
+  await t.test("LRCLIBLyrics does not synthesize text when plainLyrics is absent", () => {
+    const provider = new LRCLIBLyrics({ options: {} } as any)
+    const result = (provider as any).buildLyricsResult({
+      id: 123,
+      trackName: "Song",
+      artistName: "Artist",
+      instrumental: false,
+      syncedLyrics: "[00:01.00] Line 1\n[00:03.00] Line 2"
+    })
+
+    assert.equal(result.loadType, "lyrics")
+    assert.equal(result.data.text, undefined)
   })
 })

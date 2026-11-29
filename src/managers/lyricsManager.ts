@@ -91,6 +91,8 @@ export interface LyricsData {
   introEndMs?: number
   /** Start timestamp of the instrumental outro in milliseconds. */
   outroStartMs?: number
+  /** Complete static lyrics text including stanzas and section information. */
+  text?: string
   [key: string]: unknown
 }
 
