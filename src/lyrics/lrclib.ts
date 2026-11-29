@@ -460,7 +460,7 @@ export default class LRCLIBLyrics {
    * @returns Lyrics result or an empty payload when the item has no lyrics.
    */
   private buildLyricsResult(match: LRCLibSearchItem): LyricsResult {
-    const plainText = match.plainLyrics?.trim() || undefined
+    const plainText = match.plainLyrics?.replace(/\r\n/g, "\n").trim() || undefined
 
     if (match.syncedLyrics) {
       const lines = this.parseLrc(match.syncedLyrics)
