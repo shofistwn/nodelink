@@ -48,8 +48,9 @@ export default class LrcRedLyrics {
         return this.nodelink.proxyManager?.getBestProxy('lrcRed')?.target;
     }
     _reportProxy(proxy, success, statusCode) {
-        if (proxy?.url)
+        if (proxy?.url) {
             this.nodelink.proxyManager?.report?.(proxy.url, success, statusCode);
+        }
     }
     _parseTtml(ttml) {
         const decode = (value) => value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (entity, token) => {
@@ -241,16 +242,19 @@ export default class LrcRedLyrics {
             const { lines, text } = this._parseTtml(lyricsResponse.body);
             if (!lines.length)
                 return { loadType: 'empty', data: {} };
+            const isSynced = typeof detail?.sync === 'string' && detail.sync.toLowerCase() !== 'none'
+                ? true
+                : lines.some((line) => line.time > 0 || (line.duration !== undefined && line.duration > 0));
             return {
                 loadType: 'lyrics',
                 data: {
-                    name: detail.title ?? track.title,
-                    synced: true,
+                    name: detail?.title ?? track.title,
+                    synced: isSynced,
                     lines,
                     ...(text ? { text } : {}),
                     attribution: {
                         name: 'lrc.red',
-                        url: detail.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`
+                        url: detail?.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`
                     }
                 }
             };

@@ -15,6 +15,7 @@ type Context = {
     report?: (url: string, success: boolean, statusCode: number) => void
   }
 }
+
 type ProxyConfig = HttpProxyConfig | string
 type Hit = { isrc?: string; title?: string; artist?: string }
 type SearchPayload = { hits?: Hit[] }
@@ -46,6 +47,7 @@ const cleanMetadata = (text?: string): string => {
 type Detail = {
   isrc?: string
   title?: string
+  sync?: string
   files?: { ttml?: string }
   page?: string
 }
@@ -64,14 +66,17 @@ export default class LrcRedLyrics {
       typeof sourceConfig === 'object' && sourceConfig !== null
         ? (sourceConfig as { proxy?: ProxyConfig | ProxyConfig[] }).proxy
         : undefined
+
     if (Array.isArray(custom)) {
       if (custom.length === 0) return undefined
       const item = custom[this.proxyIndex % custom.length]
       this.proxyIndex = (this.proxyIndex + 1) % custom.length
       return typeof item === 'string' ? { url: item } : item
     }
+
     if (typeof custom === 'string') return { url: custom }
     if (custom) return custom
+
     return this.nodelink.proxyManager?.getBestProxy('lrcRed')?.target
   }
 
@@ -80,8 +85,9 @@ export default class LrcRedLyrics {
     success: boolean,
     statusCode: number
   ): void {
-    if (proxy?.url)
+    if (proxy?.url) {
       this.nodelink.proxyManager?.report?.(proxy.url, success, statusCode)
+    }
   }
 
   private _parseTtml(ttml: string): { lines: LyricsLine[]; text?: string } {
@@ -104,6 +110,7 @@ export default class LrcRedLyrics {
           return Number.isFinite(code) ? String.fromCodePoint(code) : entity
         }
       )
+
     const timeMs = (value?: string): number | null => {
       if (!value) return null
       const raw = value.trim()
@@ -310,16 +317,20 @@ export default class LrcRedLyrics {
       this._reportProxy(proxy, true, lyricsResponse.statusCode ?? 200)
       const { lines, text } = this._parseTtml(lyricsResponse.body)
       if (!lines.length) return { loadType: 'empty', data: {} }
+      const isSynced =
+        typeof detail?.sync === 'string' && detail.sync.toLowerCase() !== 'none'
+          ? true
+          : lines.some((line) => line.time > 0 || (line.duration !== undefined && line.duration > 0))
       return {
         loadType: 'lyrics',
         data: {
-          name: detail.title ?? track.title,
-          synced: true,
+          name: detail?.title ?? track.title,
+          synced: isSynced,
           lines,
           ...(text ? { text } : {}),
           attribution: {
             name: 'lrc.red',
-            url: detail.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`
+            url: detail?.page ?? `https://lrc.red/s/${encodeURIComponent(isrc)}`
           }
         }
       }
